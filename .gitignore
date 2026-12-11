@@ -1,0 +1,6 @@
+# Δεν ανεβαίνουν στο GitHub
+exports/
+.claude/
+*.mp4
+*.webm
+*.zip
