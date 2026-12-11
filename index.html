@@ -57,10 +57,14 @@
   .hint { color:var(--mut); font-size:12.5px; background:#0c1611; border:1px dashed var(--line); border-radius:8px; padding:8px 10px; }
   .stack > * { width:100%; margin-bottom:6px; }
   .rec { color:#ff6b5b; font-weight:700; }
-  #toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#1fb35a; color:#04140b; font-weight:700; padding:9px 16px; border-radius:10px; opacity:0; transition:opacity .25s; pointer-events:none; }
+  #toast { position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:#1fb35a; color:#04140b; font-weight:700; padding:9px 16px; border-radius:10px; max-width:calc(100vw - 24px); width:max-content; text-align:center; z-index:30; opacity:0; transition:opacity .25s; pointer-events:none; }
   #toast.show { opacity:1; }
   body.edit canvas { touch-action:none; }
-  #btnPanel, #sheetHead { display:none; }
+  .hint.warn { border-style:solid; border-color:#6e5a1c; background:#1a170b; color:#f1dc9a; }
+  .hint.warn b { color:var(--gold); }
+  #btnPanel, #sheetHead, #quickTools { display:none; }
+  #btnPanel.attn { position:relative; }
+  #btnPanel.attn::after { content:''; position:absolute; top:4px; right:4px; width:8px; height:8px; border-radius:50%; background:var(--gold); }
   #btnNew { background:var(--acc); border-color:var(--acc); color:#04140b; font-weight:700; }
 
   /* ---- παράθυρο «Νέα φάση» ---- */
@@ -98,32 +102,68 @@
     #sheetHead { display:flex; position:sticky; top:-14px; margin:-14px -16px 10px; padding:10px 16px;
                  background:var(--panel); border-bottom:1px solid var(--line); justify-content:space-between; align-items:center; z-index:1; }
     #toast { bottom:120px; }
+    /* επεξεργασία σε κινητό/tablet: τα εργαλεία ζωγραφικής κάτω από το γήπεδο, χωρίς να ανοίγεις το πάνελ */
+    body.edit #stageWrap { flex-direction:column; gap:8px; }
+    body.edit canvas { max-height:calc(100% - 52px); }
+    body.edit #quickTools { display:flex; flex:none; gap:4px; align-items:stretch; }
+    body.edit #rotateHint { display:none !important; }
+    #quickTools button { min-width:42px; min-height:42px; padding:4px 6px; font-size:18px; line-height:1; }
+    #quickTools button.txt { font-size:13px; font-weight:700; white-space:nowrap; }
+    #quickTools .sep { width:1px; background:var(--line); margin:6px 2px; flex:none; }
   }
   /* ---- κινητό: πιο συμπαγής μπάρα ---- */
   @media (max-width: 640px) {
-    #sceneSel { max-width:100% !important; flex:1 1 100%; }
-    #scrub { order:10; flex:1 1 100%; }
-    #stepLabel { min-width:0; font-size:12px; }
+    /* τρεις σειρές: φάση + Νέα + ☰ · Αναπαραγωγή/Επεξεργασία · κουμπιά βημάτων + χρονοδιάδρομος */
+    #sceneSel { max-width:none !important; flex:1 1 0; min-width:0; }
+    .seg { order:1; flex:1 1 100%; }
+    .seg button { flex:1; }
+    #btnRestart, #btnPrev, #btnPlay, #btnNext, #scrub, #stepLabel { order:2; }
+    #scrub { flex:1 1 60px; min-width:60px; }
+    #stepLabel { min-width:0; font-size:12px; white-space:nowrap; }
     .seg button { padding:7px 9px; }
     #speed, label[for=loop], #bar > label { display:none; }
   }
-  @media (max-width: 640px) and (orientation: portrait) { #rotateHint { display:block; } }
+  @media (max-width: 640px) and (orientation: portrait) {
+    #rotateHint { display:block; }
+    /* με ανοιχτό πάνελ το γήπεδο ανεβαίνει πάνω και το πάνελ σταματά από κάτω του: βλέπεις τι αλλάζεις */
+    body.sheet-open #stageWrap { align-items:flex-start; }
+    body.edit.sheet-open #stageWrap { justify-content:flex-start; align-items:center; }
+    #panel { max-height:max(40dvh, min(72dvh, calc(100dvh - 56.25vw - 80px))); }
+    #quickTools { gap:3px !important; }
+    #quickTools button { min-width:38px; padding:4px; }
+  }
   /* κινητό οριζόντια: όσο περισσότερο γήπεδο γίνεται */
   @media (max-height: 500px) and (orientation: landscape) {
     #stageWrap { padding:4px; }
     #bar { padding:4px 8px; flex-wrap:nowrap; }
-    #sceneSel { max-width:190px !important; }
-    #scrub { min-width:60px; }
+    /* όλα σε μία σειρά: κοντύτερα κουμπιά και χωρίς ⏮ (ο χρονοδιάδρομος πάει κι αυτός στην αρχή) */
+    #sceneSel { max-width:150px !important; min-width:90px; flex:0 1 auto; }
+    #scrub { min-width:50px; }
     #bar button, #bar select { min-height:34px; white-space:nowrap; padding:5px 8px; }
-    #speed, #bar > label, #rotateHint { display:none !important; }
-    #stepLabel { min-width:0; font-size:12px; }
+    .seg button { padding:5px 7px; font-size:13px; }
+    #speed, #bar > label, #rotateHint, #btnRestart { display:none !important; }
+    #stepLabel { min-width:0; font-size:12px; white-space:nowrap; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) and (max-width: 760px) { #stepLabel { display:none; } }
+  @media (max-height: 500px) and (orientation: landscape) and (max-width: 1100px) {
+    /* εργαλεία σε στήλη αριστερά από το γήπεδο */
+    body.edit #stageWrap { flex-direction:row; gap:6px; }
+    body.edit canvas { max-height:100%; max-width:calc(100% - 50px); }
+    body.edit #quickTools { flex-direction:column; order:-1; gap:3px; }
+    #quickTools button { min-height:30px !important; min-width:42px; padding:2px 4px; font-size:16px; }
+    #quickTools button.txt { font-size:12px; }
+    #quickTools .sep { width:auto; height:1px; margin:2px 6px; }
+    /* το πάνελ ανοίγει από δεξιά, ώστε να φαίνεται το γήπεδο */
+    #panel { top:0; left:auto; width:min(400px, 56vw); max-height:none; border-radius:16px 0 0 16px;
+             border-top:none; border-left:1px solid var(--line); box-shadow:-12px 0 40px rgba(0,0,0,.6); transform:translateX(105%);
+             padding-top:max(14px, env(safe-area-inset-top)); }
   }
 </style>
 </head>
 <body class="play">
 <div id="app">
   <main>
-    <div id="stageWrap"><canvas id="stage"></canvas><div id="rotateHint">↻ Γύρισε το κινητό οριζόντια για μεγαλύτερο γήπεδο</div></div>
+    <div id="stageWrap"><canvas id="stage"></canvas><div id="quickTools"></div><div id="rotateHint">↻ Γύρισε το κινητό οριζόντια για μεγαλύτερο γήπεδο</div></div>
     <div id="bar">
       <select id="sceneSel" title="Φάση" style="width:auto;max-width:260px"></select>
       <button id="btnNew" title="Νέα φάση">＋ Νέα</button>
@@ -164,12 +204,13 @@
       <div class="row"><label>Σχηματισμός</label><select name="awayForm"></select></div>
     </fieldset>
     <div class="row"><label>Υπογραφή</label><input type="text" name="brand" maxlength="40" placeholder="π.χ. όνομα ομάδας ή ακαδημίας"></div>
-    <div class="actions"><button value="cancel" formnovalidate>Άκυρο</button><button value="ok" class="go">Δημιουργία</button></div>
+    <div class="actions"><button type="button" id="newCancel">Άκυρο</button><button value="ok" class="go">Δημιουργία</button></div>
   </form>
 </dialog>
 <script src="js/engine.js"></script>
 <script src="js/formations.js"></script>
 <!-- Φάσεις γραμμένες σε κώδικα (προαιρετικό): <script src="scenes/....js"></script> εδώ, πριν από το js/app.js -->
+<script src="scenes/example-allagi-plevras.js"></script>
 <script src="js/app.js"></script>
 <script src="js/pwa.js"></script>
 </body>

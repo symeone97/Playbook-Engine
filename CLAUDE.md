@@ -70,13 +70,18 @@ Vanilla JavaScript: no build step, no libraries, no npm.
 ## Storage
 
 - Phases live in `localStorage` under the prefix `playbook-engine-v1:`: an index (`:my-scenes`) plus one entry per phase.
-- With no phase at all, the app shows a welcome card and opens the «Νέα φάση» dialog (`isEmpty()` in app.js).
+  - Index entries carry `savedAt` (last edit) and `backedUpAt` (last .json download), in ms. They stay in the index, not in the phase file. The panel warns (and ☰ gets a gold dot) when a phase has no copy or has changes after the last one.
+  - The app asks `navigator.storage.persist()` once per visit, on the first edit or new phase.
 - Phases written in code (`scenes/*.js` pushing to `window.SCENES`) appear as «Παραδείγματα». Each one has a `version`; bumping it replaces the user's saved copy.
+  - `scenes/example-allagi-plevras.js` ships, so a first-time visitor lands on that example (with a welcome toast and panel text) instead of an empty app.
+  - With no phase and no example at all, the app shows a welcome card and opens the «Νέα φάση» dialog (`isEmpty()` in app.js).
+- «Αντίγραφο όλων» writes a backup file `{ app: 'playbook-engine', kind: 'backup', version: 1, exportedAt, scenes: [phase, ...] }`. «Άνοιγμα από αρχείο» accepts a single phase or a backup; a backup adds only phases not already present.
 
 ## Conventions
 
 - UI text is Greek. Code comments are in English or Greek; keep the file's existing style.
-- Phones and tablets are first-class. Check every UI change at desktop width and at the mobile preset (portrait and landscape). Under 1100 px the panel becomes a bottom sheet.
+- Phones and tablets are first-class. Check every UI change at desktop width and at the mobile preset (portrait and landscape). Under 1100 px the panel becomes a bottom sheet (a right-side drawer on landscape phones), and in edit mode `#quickTools` puts the drawing tools, undo and «＋ Βήμα» next to the pitch.
+- The in-app browser pane may crop screenshots at the mobile preset: check layout with element sizes (`getBoundingClientRect`) as well.
 - When you add a file the app loads, also add it to `PRECACHE` in `sw.js`. On every release, bump `CACHE` (`'pbengine-vN'`).
 - Verify changes in the browser preview (config `playbook-engine` in `.claude/launch.json`, port 5190):
   - check the console for errors;
@@ -92,7 +97,8 @@ Vanilla JavaScript: no build step, no libraries, no npm.
 
 ## Known gaps (roadmap ideas, not commitments)
 
-- No accounts or cloud sync: phases stay on one device. Sharing is by `.json` only.
+- No accounts or cloud sync: phases stay on one device. Sharing and moving devices is by `.json` only (one phase, or a backup of all).
+- The UI is Greek only. The owner wants Greek/English chosen by the user later. The video overlay already mixes in English ("STEP", "Pass", "Off-ball run", "Carry").
 - No licensing or payment yet. This is needed before selling.
 - Measured positions from `tools/measure.html` are not imported into a phase automatically.
 - No automated tests. The engine's pure functions (`resolve`, `timeline`, `frameAt`) are the natural place to start.

@@ -15,7 +15,7 @@
   // Bumping an example's `version` in its file replaces the saved copy with the file.
   // The coach's own phases («Οι φάσεις μου») live only in this browser: an index plus one saved copy each.
   const EXAMPLES = window.SCENES || [];
-  const CUR_KEY = STORE + ':current', MY_KEY = STORE + ':my-scenes', NEW_KEY = STORE + ':new-defaults';
+  const CUR_KEY = STORE + ':current', MY_KEY = STORE + ':my-scenes', NEW_KEY = STORE + ':new-defaults', WELCOME_KEY = STORE + ':welcomed';
   let mine = (() => { try { return JSON.parse(localStorage.getItem(MY_KEY)) || []; } catch (e) { return []; } })();
   const writeMine = () => { try { localStorage.setItem(MY_KEY, JSON.stringify(mine)); } catch (e) {} };
   const allScenes = () => [...mine.map(m => ({ key: m.key, name: m.name, user: true })), ...EXAMPLES];
@@ -97,8 +97,8 @@
     afterChange(opts);
   }
   function afterChange(opts) {
-    recompute(); save();
-    if (!opts || opts.panel !== false) refreshPanel();
+    recompute(); save(); markEdited();
+    if (!opts || opts.panel !== false) refreshPanel(); else refreshAttention();
   }
   function undo() {
     if (!history.length) return toast('Τίποτα για αναίρεση');
@@ -109,7 +109,8 @@
 
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove('show'), 1800);
+    // longer messages stay up longer, so they can be read
+    clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove('show'), Math.max(1800, msg.length * 55));
   }
 
   /* ---------------- frames ---------------- */
@@ -478,15 +479,73 @@
   sceneSel.onchange = e => { switchScene(e.target.value); e.target.blur(); };
 
   /* ---------------- the coach's own phases ---------------- */
-  function addMyScene(data) {
-    const key = 'my-' + Date.now().toString(36);
+  // Each entry of `mine` may carry savedAt (last edit) and backedUpAt (last .json download), both in ms.
+  // They live only in the index, never in the phase file, so the .json format stays as it was.
+  function storeMine(data, meta) {
+    const key = 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     try { localStorage.setItem(STORE + ':' + key, JSON.stringify({ base: 'user', data })); }
-    catch (e) { alert('Δεν χωράει άλλη φάση στη μνήμη του browser. Κράτα .json από παλιές φάσεις και σβήσ\' τες.'); return false; }
-    mine.unshift({ key, name: data.title || 'Φάση' }); writeMine();
+    catch (e) { alert('Δεν χωράει άλλη φάση στη μνήμη του browser. Κράτα .json από παλιές φάσεις και σβήσ\' τες.'); return null; }
+    const now = Date.now(), m = { key, name: data.title || 'Φάση', savedAt: now };
+    if (meta && meta.backedUp) m.backedUpAt = now;   // opened from a file: that file is the copy
+    mine.unshift(m); writeMine();
+    askPersist();
+    return key;
+  }
+  function addMyScene(data, meta) {
     save();                       // keep the phase we are leaving
+    const key = storeMine(data, meta); if (!key) return false;
     switchScene(key, { noSave: true });
     fillSceneSel();
     return true;
+  }
+
+  /* ---------------- keeping phases safe ---------------- */
+  const myEntry = () => mine.find(m => m.key === sceneKey);
+  const needsBackup = m => !!m && (!m.backedUpAt || (m.savedAt || 0) > m.backedUpAt);
+  function markEdited() {
+    const m = myEntry(); if (!m) return;
+    m.savedAt = Date.now(); writeMine();
+    askPersist();
+  }
+  function markBackedUp(entries) {
+    const now = Date.now();
+    entries.forEach(m => { m.backedUpAt = now; }); writeMine();
+  }
+  // Ask the browser to keep this site's storage instead of clearing it when space runs low
+  // (Chrome decides silently, Firefox may ask once). Once per visit is enough.
+  let persistAsked = false;
+  function askPersist() {
+    if (persistAsked) return; persistAsked = true;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {}
+  }
+  function readMine(m) {
+    if (m.key === sceneKey) return pb;
+    try { const o = JSON.parse(localStorage.getItem(STORE + ':' + m.key)); return o && o.data; } catch (e) { return null; }
+  }
+  // one file with all of «Οι φάσεις μου»: for a new phone, a new browser, or just peace of mind
+  function saveAllJson() {
+    save();
+    const scenes = mine.map(readMine).filter(Boolean);
+    if (!scenes.length) return toast('Δεν έχεις ακόμα δικές σου φάσεις');
+    const file = { app: 'playbook-engine', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), scenes };
+    const day = new Date().toISOString().slice(0, 10);
+    download(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `playbook-backup-${day}.json`);
+    markBackedUp(mine); refreshPanel();
+    toast(`Αντίγραφο ${scenes.length} φάσεων: φύλαξε το αρχείο κάπου ασφαλές`);
+  }
+  const fmtDate = ms => new Date(ms).toLocaleString('el-GR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isInstalled = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  function backupNote() {
+    const m = myEntry(); if (!m) return '';
+    if (!needsBackup(m)) return `<div class="hint">✓ Υπάρχει αντίγραφο σε αρχείο (${fmtDate(m.backedUpAt)}).</div>`;
+    const head = m.backedUpAt
+      ? `<b>⚠ Έχεις αλλαγές μετά το τελευταίο αντίγραφο</b> (${fmtDate(m.backedUpAt)}).`
+      : '<b>⚠ Αυτή η φάση δεν έχει αντίγραφο.</b> Υπάρχει μόνο σε αυτόν τον browser: αν καθαριστεί το ιστορικό ή αλλάξεις συσκευή, χάνεται.';
+    return `<div class="hint warn">${head}<div class="row" style="margin:8px 0 0"><button data-act="saveJson">💾 Κράτα αντίγραφο τώρα</button></div></div>`;
+  }
+  function refreshAttention() {
+    $('btnPanel').classList.toggle('attn', needsBackup(myEntry()));
   }
   function renameMine(name) {
     const m = mine.find(q => q.key === sceneKey); if (!m) return;
@@ -526,6 +585,7 @@
     for (const n of ['homeName', 'homeColor', 'homeForm', 'awayName', 'awayColor', 'awayForm', 'brand']) if (d[n] !== undefined) field(n).value = d[n];
     if (!d.homeForm) { field('homeForm').value = '4-4-2'; field('awayForm').value = '4-4-2'; }
     setSheet(false);
+    dlg.returnValue = '';   // Esc keeps the last value: without this, Esc after an earlier «Δημιουργία» would create a phase
     dlg.showModal();
     field('title').focus();
   }
@@ -537,6 +597,8 @@
     if (addMyScene(buildScene(o))) { setMode('edit'); toast('Στήσε τους παίκτες και πάτα «+ Νέο βήμα»'); }
   });
   $('btnNew').onclick = openNew;
+  // «Άκυρο» is not a submit button, so Enter in the title field means «Δημιουργία»
+  $('newCancel').onclick = () => dlg.close('cancel');
 
   function renderStatic(i) {
     const f = PB.computeFrame(pb, res, i, 1, 1, 1);
@@ -589,17 +651,38 @@
   }
   function saveJson() {
     download(new Blob([JSON.stringify(pb, null, 2)], { type: 'application/json' }), `${slug()}.json`);
+    const m = myEntry();
+    if (m) { markBackedUp([m]); refreshPanel(); }
+  }
+  const isPhase = d => !!(d && d.players && d.steps && d.teams);
+  // a backup made with «Αντίγραφο όλων»: every phase not already here comes back; nothing here is overwritten
+  function restoreBackup(list) {
+    const have = new Set(mine.map(readMine).filter(Boolean).map(d => JSON.stringify(d)));
+    const fresh = list.filter(d => isPhase(d) && !have.has(JSON.stringify(d)));
+    if (!fresh.length) return toast('Όλες οι φάσεις του αρχείου υπάρχουν ήδη εδώ');
+    save();
+    let first = null;
+    for (const d of fresh.slice().reverse()) {      // reversed, so the list keeps the backup's order
+      if (!d.title) d.title = 'Φάση';
+      const key = storeMine(d, { backedUp: true }); if (!key) break;
+      first = key;
+    }
+    if (first) { switchScene(first, { noSave: true }); fillSceneSel(); }
+    const skipped = list.length - fresh.length;
+    toast(`Επανήλθαν ${fresh.length} φάσεις στις «Οι φάσεις μου»` + (skipped ? ` (${skipped} υπήρχαν ήδη)` : ''));
   }
   $('fileIn').onchange = e => {
     const file = e.target.files[0]; if (!file) return;
     file.text().then(txt => {
       try {
         let data = JSON.parse(txt);
+        if (data && data.kind === 'backup' && Array.isArray(data.scenes)) return restoreBackup(data.scenes);
         if (data && data.data && data.data.steps) data = data.data;   // also accept a saved-copy wrapper
-        if (!data.players || !data.steps || !data.teams) throw new Error('δεν είναι αρχείο φάσης του Playbook');
+        if (!isPhase(data)) throw new Error('δεν είναι αρχείο φάσης του Playbook');
         if (!data.title) data.title = file.name.replace(/\.json$/i, '');
-        // an opened file becomes a new phase of mine: nothing already here gets overwritten
-        if (addMyScene(data)) toast('Προστέθηκε στις «Οι φάσεις μου»: ' + data.title);
+        // an opened file becomes a new phase of mine: nothing already here gets overwritten.
+        // The file itself is a copy, so the phase starts out backed up.
+        if (addMyScene(data, { backedUp: true })) toast('Προστέθηκε στις «Οι φάσεις μου»: ' + data.title);
       } catch (err) { alert('Μη έγκυρο αρχείο: ' + err.message); }
     });
     e.target.value = '';
@@ -637,7 +720,11 @@
         <button data-act="dupScene" title="Αντίγραφο στις «Οι φάσεις μου»">⧉ Αντίγραφο</button>
         ${user ? '<button data-act="delScene" class="danger">🗑 Διαγραφή</button>' : ''}
       </div>
-      ${user ? '' : '<div class="hint">Αυτό είναι παράδειγμα. Για να το κάνεις δικό σου, πάτα «⧉ Αντίγραφο».</div>'}
+      ${user ? '' : !mine.length ? `<div class="hint"><b>Καλώς ήρθες!</b> Αυτή είναι μια έτοιμη φάση-παράδειγμα: πάτα <b>▶</b> για να τη δεις.<br><br>
+        Για τη δική σου φάση πάτα <b>«＋ Νέα φάση»</b>: τίτλος, ομάδες, σχηματισμοί, και μετά ζωγραφίζεις πάσες και κινήσεις βήμα-βήμα.<br><br>
+        Για να αλλάξεις το παράδειγμα, πάτα «⧉ Αντίγραφο».</div>`
+        : '<div class="hint">Αυτό είναι παράδειγμα. Για να το κάνεις δικό σου, πάτα «⧉ Αντίγραφο».</div>'}
+      ${backupNote()}
       <h3>Παύσεις ανάμεσα στις κινήσεις</h3>
       <div class="row"><select data-gf="holdScale">${[[1, 'Κανονικές (100%)'], [0.6, 'Μικρότερες (60%)'], [0.4, 'Σύντομες (40%)'], [0.25, 'Ελάχιστες (25%)']]
         .map(([v, n]) => `<option value="${v}" ${(pb.holdScale ?? 1) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -652,10 +739,13 @@
       <h3>Αρχείο</h3>
       <div class="stack">
         <button data-act="saveJson">💾 Αποθήκευση φάσης (.json)</button>
-        <button data-act="loadJson">📂 Άνοιγμα φάσης από αρχείο (.json)</button>
+        ${mine.length ? `<button data-act="saveAll">🗄 Αντίγραφο όλων των φάσεων μου (${mine.length})</button>` : ''}
+        <button data-act="loadJson">📂 Άνοιγμα φάσης ή αντιγράφου από αρχείο (.json)</button>
         ${user ? '' : '<button data-act="reset" class="danger">↺ Επαναφορά παραδείγματος στην αρχική</button>'}
       </div>
-      <div class="hint">Οι φάσεις σου αποθηκεύονται αυτόματα μόνο σε αυτή τη συσκευή. Με το .json κρατάς αντίγραφο ή τη στέλνεις σε άλλον προπονητή: εκείνος την ανοίγει με «Άνοιγμα φάσης από αρχείο».</div>
+      <div class="hint">Οι φάσεις σου αποθηκεύονται αυτόματα μόνο σε αυτή τη συσκευή. Με το .json κρατάς αντίγραφο ή τη στέλνεις σε άλλον προπονητή: εκείνος την ανοίγει με «Άνοιγμα από αρχείο».<br><br>
+        Το «Αντίγραφο όλων» βγάζει όλες τις φάσεις σου σε ένα αρχείο. Σε νέο κινητό ή υπολογιστή, το ανοίγεις με «Άνοιγμα από αρχείο» και επανέρχονται όλες.</div>
+      ${isIOS && !isInstalled ? '<div class="hint warn"><b>iPhone / iPad:</b> πρόσθεσε την εφαρμογή στην αρχική οθόνη (Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας»). Αλλιώς το Safari μπορεί να σβήσει τις φάσεις σου αν δεν ανοίξεις την εφαρμογή για μερικές μέρες.</div>' : ''}
       <h3>Εργαλεία</h3>
       <div class="stack">
         <button data-act="measure">📐 Μέτρηση θέσεων από βίντεο</button>
@@ -756,7 +846,31 @@
     P.innerHTML = head + (st.mode === 'edit' ? editPanel() : playPanel());
     P.scrollTop = scroll;
     document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === st.mode));
+    refreshQuick();
+    refreshAttention();
   }
+
+  // phones/tablets: the drawing tools sit next to the pitch, so drawing a pass needs no trip to the panel
+  const QUICK_TOOLS = [
+    ['move', '✥', 'Μετακίνηση', 'Σύρε παίκτες ή μπάλα · διπλό άγγιγμα σε παίκτη = του δίνεις τη μπάλα'],
+    ['pass', '➝', 'Πάσα', 'Πάσα: σύρε από παίκτη σε παίκτη (ή σε κενό χώρο)'],
+    ['run', '⇢', 'Κίνηση', 'Κίνηση χωρίς μπάλα: σύρε από τον παίκτη προς τα πού πάει'],
+    ['dribble', '〰', 'Ντρίμπλα', 'Ντρίμπλα: σύρε από τον παίκτη με τη μπάλα προς τα πού πάει'],
+    ['zone', '▭', 'Ζώνη', 'Ζώνη: σύρε ένα ορθογώνιο πάνω στο γήπεδο'],
+    ['erase', '⌫', 'Σβήσιμο', 'Σβήσιμο: άγγιξε ένα βέλος ή μια ζώνη']
+  ];
+  function refreshQuick() {
+    $('quickTools').innerHTML = st.mode !== 'edit' ? '' :
+      QUICK_TOOLS.map(([t, icon, name]) => `<button data-qt="${t}" class="${st.tool === t ? 'on' : ''}" title="${name}" aria-label="${name}">${icon}</button>`).join('') +
+      '<span class="sep"></span><button data-qa="undo" title="Αναίρεση" aria-label="Αναίρεση">↶</button>' +
+      '<button data-qa="addStep" class="txt" title="Νέο βήμα μετά από αυτό">＋ Βήμα</button>';
+  }
+  $('quickTools').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || st.mode !== 'edit') return;
+    if (b.dataset.qt) { setTool(b.dataset.qt); toast(QUICK_TOOLS.find(q => q[0] === b.dataset.qt)[3]); }
+    else if (b.dataset.qa === 'undo') undo();
+    else if (b.dataset.qa === 'addStep') { addStep(); toast(`Βήμα ${st.step + 1}: ζωγράφισε τι αλλάζει`); }
+  });
 
   const panel = $('panel');
   panel.addEventListener('click', e => {
@@ -767,6 +881,7 @@
       case 'png': pngCurrent(); break;
       case 'pngAll': pngAll(); break;
       case 'saveJson': saveJson(); break;
+      case 'saveAll': saveAllJson(); break;
       case 'closeSheet': setSheet(false); break;
       case 'measure': location.href = 'tools/measure.html'; break;
       case 'install': if (installPrompt) { installPrompt.prompt(); installPrompt = null; refreshPanel(); } break;
@@ -782,7 +897,14 @@
       case 'addStep': addStep(); break;
       case 'delStep': deleteStep(); break;
       case 'undo': undo(); break;
-      case 'tool': setTool(b.dataset.tool); break;
+      case 'tool':
+        setTool(b.dataset.tool);
+        if (matchMedia('(max-width: 1100px)').matches) {   // small screens: straight back to the pitch to draw
+          setSheet(false);
+          const q = QUICK_TOOLS.find(x => x[0] === b.dataset.tool);
+          toast(q ? q[3] : 'Ζουμ: σύρε ένα ορθογώνιο γύρω από ό,τι θες να φαίνεται');
+        }
+        break;
       case 'selArrow': st.sel = { kind: 'arrow', idx }; refreshPanel(); break;
       case 'delArrow': mutate(() => step.arrows.splice(idx, 1)); st.sel = null; break;
       case 'delZone': mutate(() => step.zones.splice(idx, 1)); st.sel = null; break;
@@ -842,7 +964,12 @@
   setMode('play');
   refreshPanel();
   requestAnimationFrame(loop);
-  if (isEmpty()) openNew();   // first visit: straight to «Νέα φάση»
+  if (isEmpty()) openNew();   // no phase and no example at all: straight to «Νέα φάση»
+  else if (!mine.length && !localStorage.getItem(WELCOME_KEY)) {
+    // first visit: the example is on screen; say what it is and where to start
+    try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) {}
+    setTimeout(() => !mine.length && toast('Καλώς ήρθες! Πάτα ▶ για να δεις ένα παράδειγμα, ή «＋ Νέα» για τη δική σου φάση.'), 600);
+  }
 
   window.__pb = { get data() { return pb; }, st };
 })();
