@@ -7,7 +7,7 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-<title>Μέτρηση θέσεων από βίντεο</title>
+<title data-m="title">Μέτρηση θέσεων από βίντεο</title>
 <style>
   :root { --bg:#0b1310; --panel:#111d17; --line:#22352b; --txt:#e6f2ea; --mut:#8aa596; --acc:#1fb35a; --mag:#ff3df2; --cy:#36e3ff; }
   * { box-sizing:border-box; }
@@ -66,59 +66,123 @@
   <div id="wrap">
     <canvas id="frame"></canvas>
     <canvas id="loupe" width="200" height="200"></canvas>
-    <div id="empty"><b>Άνοιξε ένα βίντεο από τη συσκευή σου</b><span>Πάτα «📂 Βίντεο» (λειτουργεί και σε κινητό/tablet).<br>Το βίντεο μένει στη συσκευή — δεν ανεβαίνει πουθενά.</span><label class="file">📂 Επιλογή βίντεο<input id="file2" type="file" accept="video/*"></label></div>
+    <div id="empty"><b data-m="emptyH">Άνοιξε ένα βίντεο από τη συσκευή σου</b><span data-m-html="emptyT">Πάτα «📂 Βίντεο» (λειτουργεί και σε κινητό/tablet).<br>Το βίντεο μένει στη συσκευή — δεν ανεβαίνει πουθενά.</span><label class="file"><span data-m="pick">📂 Επιλογή βίντεο</span><input id="file2" type="file" accept="video/*"></label></div>
   </div>
   <div id="bar">
     <a class="back" id="back" href="../index.html">← Playbook</a>
-    <label class="file">📂 Βίντεο<input id="file" type="file" accept="video/*"></label>
+    <label class="file"><span data-m="video">📂 Βίντεο</span><input id="file" type="file" accept="video/*"></label>
     <span id="vname"></span>
     <button id="play">▶</button>
-    <button data-d="-1">−1s</button><button data-d="-0.1">−0.1</button><button data-d="-0.033">−1 καρέ</button>
-    <button data-d="0.033">+1 καρέ</button><button data-d="0.1">+0.1</button><button data-d="1">+1s</button>
+    <button data-d="-1">−1s</button><button data-d="-0.1">−0.1</button><button data-d="-0.033" data-m="fBack">−1 καρέ</button>
+    <button data-d="0.033" data-m="fFwd">+1 καρέ</button><button data-d="0.1">+0.1</button><button data-d="1">+1s</button>
     <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
     <span id="time">0.00 s</span>
-    <button id="grid" class="on">Πλέγμα</button>
-    <button id="png">Κατέβασε καρέ (PNG)</button>
+    <button id="grid" class="on" data-m="grid">Πλέγμα</button>
+    <button id="png" data-m="png">Κατέβασε καρέ (PNG)</button>
+    <button id="lang" title="Γλώσσα · Language">EN</button>
   </div>
   <video id="v" muted playsinline preload="auto" style="display:none"></video>
 </main>
 <aside>
-  <h3>1 · Τι προσθέτει το κλικ</h3>
+  <h3 data-m="h1">1 · Τι προσθέτει το κλικ</h3>
   <div class="row">
-    <button id="modeCal" class="on">Σημείο αναφοράς</button>
-    <button id="modePt">Παίκτης / μπάλα</button>
+    <button id="modeCal" class="on" data-m="modeCal">Σημείο αναφοράς</button>
+    <button id="modePt" data-m="modePt">Παίκτης / μπάλα</button>
   </div>
   <div id="calInputs">
-    <div class="row">X <input id="calX" placeholder="π.χ. 52.5"> Y <input id="calY" placeholder="π.χ. 68"></div>
-    <div class="hint">Κλικ πάνω σε γραμμή του γηπέδου. Αν ξέρεις μόνο τη γραμμή (π.χ. «κάπου στην κοντινή πλάγια»), άφησε κενό το άλλο πεδίο. Χρειάζονται τουλάχιστον 4 σημεία, καλύτερα 6–10 απλωμένα σε όλη την εικόνα.</div>
+    <div class="row">X <input id="calX" data-m-ph="phX" placeholder="π.χ. 52.5"> Y <input id="calY" data-m-ph="phY" placeholder="π.χ. 68"></div>
+    <div class="hint" data-m="calHint">Κλικ πάνω σε γραμμή του γηπέδου. Αν ξέρεις μόνο τη γραμμή (π.χ. «κάπου στην κοντινή πλάγια»), άφησε κενό το άλλο πεδίο. Χρειάζονται τουλάχιστον 4 σημεία, καλύτερα 6–10 απλωμένα σε όλη την εικόνα.</div>
   </div>
   <div id="ptInputs" style="display:none">
-    <div class="row">Όνομα <input id="ptName" class="wide" placeholder="π.χ. Silva"></div>
-    <div class="hint">Κλικ στα πόδια του παίκτη (εκεί που ακουμπά στο γρασίδι), όχι στο κεφάλι. Σε οθόνη αφής: ακούμπα, σύρε το δάχτυλο κοιτώντας τον μεγεθυντικό φακό, και άφησε για να μπει το σημείο.</div>
+    <div class="row"><span data-m="name">Όνομα</span> <input id="ptName" class="wide" data-m-ph="phName" placeholder="π.χ. Silva"></div>
+    <div class="hint" data-m="ptHint">Κλικ στα πόδια του παίκτη (εκεί που ακουμπά στο γρασίδι), όχι στο κεφάλι. Σε οθόνη αφής: ακούμπα, σύρε το δάχτυλο κοιτώντας τον μεγεθυντικό φακό, και άφησε για να μπει το σημείο.</div>
   </div>
 
-  <h3>2 · Σημεία αναφοράς</h3>
+  <h3 data-m="h2">2 · Σημεία αναφοράς</h3>
   <div id="calList" class="list"></div>
-  <h3>3 · Παίκτες</h3>
+  <h3 data-m="h3">3 · Παίκτες</h3>
   <div id="ptList" class="list"></div>
   <div class="row" style="margin-top:8px">
-    <button id="calc">Υπολογισμός θέσεων</button>
-    <button id="clearPts">Νέο καρέ (σβήσε όλα)</button>
+    <button id="calc" data-m="calc">Υπολογισμός θέσεων</button>
+    <button id="clearPts" data-m="clear">Νέο καρέ (σβήσε όλα)</button>
   </div>
 
-  <h3>4 · Αποτέλεσμα (μέτρα)</h3>
-  <div id="result" class="hint">Πρόσθεσε σημεία αναφοράς και παίκτες και πάτα «Υπολογισμός θέσεων».</div>
-  <textarea id="snippet" placeholder="Εδώ βγαίνει το positions: {...} για τη σκηνή" readonly></textarea>
+  <h3 data-m="h4">4 · Αποτέλεσμα (μέτρα)</h3>
+  <div id="result" class="hint" data-m="result0">Πρόσθεσε σημεία αναφοράς και παίκτες και πάτα «Υπολογισμός θέσεων».</div>
+  <textarea id="snippet" data-m-ph="phSnippet" placeholder="Εδώ βγαίνει το positions: {...} για τη σκηνή" readonly></textarea>
 
-  <h3>Δεδομένα (JSON για το tools/homog.js)</h3>
+  <h3 data-m="hJson">Δεδομένα (JSON για το tools/homog.js)</h3>
   <textarea id="json"></textarea>
-  <div class="row"><button id="loadJson">Φόρτωσε από JSON</button></div>
+  <div class="row"><button id="loadJson" data-m="loadJson">Φόρτωσε από JSON</button></div>
 
-  <h3>Σημεία του γηπέδου</h3>
+  <h3 data-m="hLm">Σημεία του γηπέδου</h3>
   <table id="lm"></table>
 </aside>
 <script src="homog-core.js"></script>
 <script>
+/* Γλώσσα: η ίδια επιλογή με την εφαρμογή (playbook-engine-v1:lang). Το λεξικό είναι εδώ μέσα και όχι στο js/i18n.js,
+   γιατί το tools/measure-server.js σερβίρει μόνο αρχεία του φακέλου tools/. */
+const LANG_KEY = 'playbook-engine-v1:lang';
+const LANG = (() => {
+  let l = null; try { l = localStorage.getItem(LANG_KEY); } catch (e) {}
+  if (l === 'el' || l === 'en') return l;
+  for (const x of (navigator.languages || [navigator.language || ''])) { const b = String(x).toLowerCase().split('-')[0]; if (b === 'el' || b === 'en') return b; }
+  return 'en';
+})();
+const MSTR = {
+  el: {
+    title: 'Μέτρηση θέσεων από βίντεο',
+    emptyH: 'Άνοιξε ένα βίντεο από τη συσκευή σου',
+    emptyT: 'Πάτα «📂 Βίντεο» (λειτουργεί και σε κινητό/tablet).<br>Το βίντεο μένει στη συσκευή — δεν ανεβαίνει πουθενά.',
+    pick: '📂 Επιλογή βίντεο', video: '📂 Βίντεο', fBack: '−1 καρέ', fFwd: '+1 καρέ', grid: 'Πλέγμα', png: 'Κατέβασε καρέ (PNG)',
+    h1: '1 · Τι προσθέτει το κλικ', modeCal: 'Σημείο αναφοράς', modePt: 'Παίκτης / μπάλα', phX: 'π.χ. 52.5', phY: 'π.χ. 68',
+    calHint: 'Κλικ πάνω σε γραμμή του γηπέδου. Αν ξέρεις μόνο τη γραμμή (π.χ. «κάπου στην κοντινή πλάγια»), άφησε κενό το άλλο πεδίο. Χρειάζονται τουλάχιστον 4 σημεία, καλύτερα 6–10 απλωμένα σε όλη την εικόνα.',
+    name: 'Όνομα', phName: 'π.χ. Silva',
+    ptHint: 'Κλικ στα πόδια του παίκτη (εκεί που ακουμπά στο γρασίδι), όχι στο κεφάλι. Σε οθόνη αφής: ακούμπα, σύρε το δάχτυλο κοιτώντας τον μεγεθυντικό φακό, και άφησε για να μπει το σημείο.',
+    h2: '2 · Σημεία αναφοράς', h3: '3 · Παίκτες', calc: 'Υπολογισμός θέσεων', clear: 'Νέο καρέ (σβήσε όλα)',
+    h4: '4 · Αποτέλεσμα (μέτρα)', result0: 'Πρόσθεσε σημεία αναφοράς και παίκτες και πάτα «Υπολογισμός θέσεων».',
+    phSnippet: 'Εδώ βγαίνει το positions: {...} για τη σκηνή', hJson: 'Δεδομένα (JSON για το tools/homog.js)',
+    loadJson: 'Φόρτωσε από JSON', hLm: 'Σημεία του γηπέδου',
+    needXY: 'Συμπλήρωσε τουλάχιστον το X ή το Y του σημείου.', confirmClear: 'Σβήνω όλα τα σημεία αυτού του καρέ;',
+    badJson: 'Μη έγκυρο JSON: ', check: 'Έλεγχος αναφορών', positions: 'Θέσεις',
+    warnHint: '⚠ = σημείο αναφοράς που απέχει πάνω από 1 μ.: έλεγξε το κλικ ή τις τιμές του.',
+    fewPoints: 'Χρειάζονται περισσότερα σημεία αναφοράς (τουλάχιστον 8 εξισώσεις).',
+    serverVideo: 'βίντεο από measure-server', noPlay: 'Αυτό το βίντεο δεν παίζει σε αυτόν τον browser. Δοκίμασε MP4 (H.264).'
+  },
+  en: {
+    title: 'Measure positions from video',
+    emptyH: 'Open a video from your device',
+    emptyT: 'Press «📂 Video» (works on phone/tablet too).<br>The video stays on your device — it is not uploaded anywhere.',
+    pick: '📂 Choose video', video: '📂 Video', fBack: '−1 frame', fFwd: '+1 frame', grid: 'Grid', png: 'Download frame (PNG)',
+    h1: '1 · What a click adds', modeCal: 'Reference point', modePt: 'Player / ball', phX: 'e.g. 52.5', phY: 'e.g. 68',
+    calHint: 'Click on a pitch line. If you only know the line (e.g. «somewhere on the near touchline»), leave the other field empty. You need at least 4 points, ideally 6–10 spread across the picture.',
+    name: 'Name', phName: 'e.g. Silva',
+    ptHint: 'Click the player\'s feet (where they touch the grass), not the head. On a touch screen: touch, drag your finger while watching the magnifier, and lift to place the point.',
+    h2: '2 · Reference points', h3: '3 · Players', calc: 'Compute positions', clear: 'New frame (clear all)',
+    h4: '4 · Result (metres)', result0: 'Add reference points and players, then press «Compute positions».',
+    phSnippet: 'The positions: {...} for the phase appear here', hJson: 'Data (JSON for tools/homog.js)',
+    loadJson: 'Load from JSON', hLm: 'Pitch landmarks',
+    needXY: 'Fill in at least the X or the Y of the point.', confirmClear: 'Clear all points of this frame?',
+    badJson: 'Invalid JSON: ', check: 'Reference check', positions: 'Positions',
+    warnHint: '⚠ = a reference point more than 1 m off: check the click or its values.',
+    fewPoints: 'More reference points are needed (at least 8 equations).',
+    serverVideo: 'video from measure-server', noPlay: 'This video does not play in this browser. Try MP4 (H.264).'
+  }
+};
+const M = k => MSTR[LANG][k] ?? MSTR.el[k] ?? k;
+document.documentElement.lang = LANG;
+document.querySelectorAll('[data-m]').forEach(el => { el.textContent = M(el.dataset.m); });
+document.querySelectorAll('[data-m-html]').forEach(el => { el.innerHTML = M(el.dataset.mHtml); });
+document.querySelectorAll('[data-m-ph]').forEach(el => { el.placeholder = M(el.dataset.mPh); });
+const langBtn = document.getElementById('lang');
+langBtn.textContent = LANG === 'el' ? 'EN' : 'ΕΛ';
+langBtn.onclick = () => {
+  const busy = S.cal.length || Object.keys(S.pts).length || v.src;
+  try { localStorage.setItem(LANG_KEY, LANG === 'el' ? 'en' : 'el'); } catch (e) {}
+  // a reload would drop the open video and the points: then the new language applies next time
+  if (!busy) location.reload(); else alert(LANG === 'el' ? 'The language changes the next time you open this page (the video and points stay as they are now).' : 'Η γλώσσα αλλάζει την επόμενη φορά που θα ανοίξεις τη σελίδα (το βίντεο και τα σημεία μένουν όπως είναι).');
+};
+
 const v = document.getElementById('v'), cv = document.getElementById('frame'), cx = cv.getContext('2d');
 const lp = document.getElementById('loupe'), lx = lp.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -167,7 +231,7 @@ document.addEventListener('click', e => {
 function addAt(px, py, pointerType) {
   if (S.mode === 'cal') {
     const X = num($('calX').value), Y = num($('calY').value);
-    if (X === null && Y === null) return alert('Συμπλήρωσε τουλάχιστον το X ή το Y του σημείου.');
+    if (X === null && Y === null) return alert(M('needXY'));
     S.cal.push([px, py, X, Y]);
   } else {
     let n = $('ptName').value.trim() || 'P' + (Object.keys(S.pts).length + 1);
@@ -213,26 +277,26 @@ $('modePt').onclick = () => setMode('pt');
 $('grid').onclick = () => { S.grid = !S.grid; $('grid').classList.toggle('on', S.grid); draw(); };
 $('play').onclick = () => (v.paused ? v.play() : v.pause());
 $('scrub').oninput = e => { v.pause(); v.currentTime = e.target.value * v.duration; };
-$('clearPts').onclick = () => { if (confirm('Σβήνω όλα τα σημεία αυτού του καρέ;')) { S.cal = []; S.pts = {}; refresh(); $('result').innerHTML = ''; $('snippet').value = ''; } };
-$('loadJson').onclick = () => { try { const d = JSON.parse($('json').value); S.cal = d.cal || []; S.pts = d.pts || {}; if (d.time !== undefined) v.currentTime = d.time; refresh(); } catch (err) { alert('Μη έγκυρο JSON: ' + err.message); } };
+$('clearPts').onclick = () => { if (confirm(M('confirmClear'))) { S.cal = []; S.pts = {}; refresh(); $('result').innerHTML = ''; $('snippet').value = ''; } };
+$('loadJson').onclick = () => { try { const d = JSON.parse($('json').value); S.cal = d.cal || []; S.pts = d.pts || {}; if (d.time !== undefined) v.currentTime = d.time; refresh(); } catch (err) { alert(M('badJson') + err.message); } };
 $('png').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `frame-${v.currentTime.toFixed(2)}s.png`; a.click(); };
 $('calc').onclick = () => {
   try {
     const { map, residuals } = Homog.fit(S.cal);
     const r1 = x => Math.round(x * 2) / 2;
-    let html = '<table><tr><td colspan=2><b>Έλεγχος αναφορών</b></td></tr>';
+    let html = `<table><tr><td colspan=2><b>${M('check')}</b></td></tr>`;
     residuals.forEach(r => {
       const err = Math.max(r.X === null ? 0 : Math.abs(r.x - r.X), r.Y === null ? 0 : Math.abs(r.y - r.Y));
       html += `<tr class="${err > 1 ? 'warn' : ''}"><td>(${r.X ?? '–'}, ${r.Y ?? '–'})</td><td>→ (${r.x.toFixed(1)}, ${r.y.toFixed(1)})${err > 1 ? ' ⚠' : ''}</td></tr>`;
     });
-    html += '<tr><td colspan=2><b>Θέσεις</b></td></tr>';
+    html += `<tr><td colspan=2><b>${M('positions')}</b></td></tr>`;
     const out = {};
     Object.entries(S.pts).forEach(([n, [px, py]]) => { const [x, y] = map(px, py); out[n] = [r1(x), r1(y)]; html += `<tr><td>${n}</td><td>[${r1(x)}, ${r1(y)}]</td></tr>`; });
-    $('result').innerHTML = html + '</table><div class="hint">⚠ = σημείο αναφοράς που απέχει πάνω από 1 μ.: έλεγξε το κλικ ή τις τιμές του.</div>';
+    $('result').innerHTML = html + `</table><div class="hint">${M('warnHint')}</div>`;
     $('snippet').value = 'positions: { ' + Object.entries(out).map(([n, p]) => `${n}: [${p[0]}, ${p[1]}]`).join(', ') + ' }';
-  } catch (err) { $('result').innerHTML = `<span class="warn">${err.message}</span>`; }
+  } catch (err) { $('result').innerHTML = `<span class="warn">${err.code === 'FEW_POINTS' ? M('fewPoints') : err.message}</span>`; }
 };
-$('lm').innerHTML = Homog.LANDMARKS.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+$('lm').innerHTML = (LANG === 'el' ? Homog.LANDMARKS : Homog.LANDMARKS_EN || Homog.LANDMARKS).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 v.addEventListener('loadeddata', grab); v.addEventListener('seeked', () => setTimeout(grab, 60));
 v.addEventListener('play', () => { $('play').textContent = '❚❚'; const f = () => { grab(); if (!v.paused) requestAnimationFrame(f); }; f(); });
 v.addEventListener('pause', () => { $('play').textContent = '▶'; grab(); });
@@ -258,9 +322,9 @@ $('file2').onchange = e => openFile(e.target.files[0]);
 if (!location.pathname.includes('/tools/')) fetch('/video', { method: 'HEAD' }).then(r => {
   if (!r.ok || v.src) return;
   v.src = '/video'; $('empty').style.display = 'none'; $('back').style.display = 'none';
-  $('vname').textContent = 'βίντεο από measure-server';
+  $('vname').textContent = M('serverVideo');
 }).catch(() => {});
-v.addEventListener('error', () => { if (v.src) alert('Αυτό το βίντεο δεν παίζει σε αυτόν τον browser. Δοκίμασε MP4 (H.264).'); });
+v.addEventListener('error', () => { if (v.src) alert(M('noPlay')); });
 refresh();
 </script>
 </body>

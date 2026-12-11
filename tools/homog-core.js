@@ -22,7 +22,10 @@
       if (X !== null && X !== undefined) { A.push([u, v, 1, 0, 0, 0, -u * X, -v * X]); b.push(X); }
       if (Y !== null && Y !== undefined) { A.push([0, 0, 0, u, v, 1, -u * Y, -v * Y]); b.push(Y); }
     }
-    if (A.length < 8) throw new Error('Χρειάζονται περισσότερα σημεία αναφοράς (τουλάχιστον 8 εξισώσεις).');
+    if (A.length < 8) {
+      // code FEW_POINTS: measure.html shows this in the chosen language
+      const e = new Error('Χρειάζονται περισσότερα σημεία αναφοράς (τουλάχιστον 8 εξισώσεις).'); e.code = 'FEW_POINTS'; throw e;
+    }
     const h = solve(A, b);
     const map = (px, py) => {
       const u = px * s, v = py * s, w = h[6] * u + h[7] * v + 1;
@@ -32,7 +35,7 @@
     return { map, residuals };
   }
 
-  /* Χρήσιμα σημεία του γηπέδου (μέτρα). */
+  /* Χρήσιμα σημεία του γηπέδου (μέτρα), στα ελληνικά και στα αγγλικά. */
   const LANDMARKS = [
     ['Γραμμή κέντρου', 'x = 52.5'],
     ['Κύκλος κέντρου: πάνω / κάτω στη γραμμή κέντρου', '(52.5, 24.85) / (52.5, 43.15)'],
@@ -46,7 +49,20 @@
     ['Δοκάρια', 'y = 30.34 και y = 37.66 στη γραμμή τέρματος']
   ];
 
-  const api = { fit, LANDMARKS };
+  const LANDMARKS_EN = [
+    ['Halfway line', 'x = 52.5'],
+    ['Centre circle: top / bottom on the halfway line', '(52.5, 24.85) / (52.5, 43.15)'],
+    ['Centre circle: left / right edge', '(43.35, 34) / (61.65, 34)'],
+    ['Touchlines', 'y = 0 (far), y = 68 (near)'],
+    ['Penalty area (right goal)', 'x = 88.5, from y = 13.84 to 54.16'],
+    ['Goal area (right goal)', 'x = 99.5, from y = 24.84 to 43.16'],
+    ['Penalty area (left goal)', 'x = 16.5, from y = 13.84 to 54.16'],
+    ['Goal area (left goal)', 'x = 5.5, from y = 24.84 to 43.16'],
+    ['Penalty spots', '(11, 34) / (94, 34)'],
+    ['Goalposts', 'y = 30.34 and y = 37.66 on the goal line']
+  ];
+
+  const api = { fit, LANDMARKS, LANDMARKS_EN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Homog = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,6 +6,7 @@
   (window.SCENES = window.SCENES || []).push({
     key: 'example-allagi-plevras',
     name: 'Παράδειγμα: αλλαγή πλευράς',
+    lang: 'el', family: 'switch-of-play',   // ίδια φάση στα αγγλικά: scenes/example-switch-of-play.js
     version: 1,
     data: {
       title: 'Ανάπτυξη και αλλαγή πλευράς',

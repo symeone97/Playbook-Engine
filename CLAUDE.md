@@ -17,7 +17,10 @@ The owner wants to keep improving it and **sell it later**, so treat it as a pro
 
 Vanilla JavaScript: no build step, no libraries, no npm.
 
-- `index.html` holds the layout and all CSS, and loads the scripts in order: `js/engine.js`, `js/formations.js`, optional `scenes/*.js`, `js/app.js`, `js/pwa.js`.
+- `index.html` holds the layout and all CSS, and loads the scripts in order: `js/i18n.js`, `js/engine.js`, `js/formations.js`, optional `scenes/*.js`, `js/app.js`, `js/pwa.js`.
+- `js/i18n.js` (`window.I18N`) holds every UI text in Greek (`el`) and English (`en`): `I18N.t(key, vars)`, `I18N.set(lang)` (saves, then reloads the page), `I18N.apply()` for `data-i18n` / `data-i18n-title` / `data-i18n-ph` / `data-i18n-content` in index.html.
+  - The choice is stored in `playbook-engine-v1:lang`. With none, the first of the browser's languages that the app has wins; otherwise English.
+  - The engine draws the overlay words (step badge, arrow legend) from `render(..., {labels})`; app.js passes them in the chosen language, so videos and PNGs follow it.
 - `js/engine.js` (`window.PB`) is the pure renderer: pitch, players, ball, arrows, zones, camera, captions and intro card on a 1920×1080 canvas.
   - The key functions are `resolve`, `timeline`, `computeFrame`, `frameAt` and `render`.
   - It must not touch the DOM beyond the canvas it is given.
@@ -72,14 +75,17 @@ Vanilla JavaScript: no build step, no libraries, no npm.
 - Phases live in `localStorage` under the prefix `playbook-engine-v1:`: an index (`:my-scenes`) plus one entry per phase.
   - Index entries carry `savedAt` (last edit) and `backedUpAt` (last .json download), in ms. They stay in the index, not in the phase file. The panel warns (and ☰ gets a gold dot) when a phase has no copy or has changes after the last one.
   - The app asks `navigator.storage.persist()` once per visit, on the first edit or new phase.
-- Phases written in code (`scenes/*.js` pushing to `window.SCENES`) appear as «Παραδείγματα». Each one has a `version`; bumping it replaces the user's saved copy.
+- Phases written in code (`scenes/*.js` pushing to `window.SCENES`) appear as «Παραδείγματα» / «Examples». Each one has a `version`; bumping it replaces the user's saved copy.
+  - An example may have `lang` ('el' / 'en') and `family`: only the current language's examples are listed, and after a language change the open example switches to its twin of the same family. `example-allagi-plevras.js` (el) and `example-switch-of-play.js` (en) are one family.
   - `scenes/example-allagi-plevras.js` ships, so a first-time visitor lands on that example (with a welcome toast and panel text) instead of an empty app.
   - With no phase and no example at all, the app shows a welcome card and opens the «Νέα φάση» dialog (`isEmpty()` in app.js).
 - «Αντίγραφο όλων» writes a backup file `{ app: 'playbook-engine', kind: 'backup', version: 1, exportedAt, scenes: [phase, ...] }`. «Άνοιγμα από αρχείο» accepts a single phase or a backup; a backup adds only phases not already present.
 
 ## Conventions
 
-- UI text is Greek. Code comments are in English or Greek; keep the file's existing style.
+- UI text is bilingual: never hard-code a visible string in app.js or index.html. Add a key to both `el` and `en` in `js/i18n.js`. Code comments are in English or Greek; keep the file's existing style.
+- `tools/measure.html` has its own small dictionary inline (the measure server serves only `tools/`), and reads the same `lang` setting. `tools/homog-core.js` has `LANDMARKS` (Greek) and `LANDMARKS_EN`.
+- Formation groups in `js/formations.js` are keys (`11v11`, `youth`), translated as `form.<group>`.
 - Phones and tablets are first-class. Check every UI change at desktop width and at the mobile preset (portrait and landscape). Under 1100 px the panel becomes a bottom sheet (a right-side drawer on landscape phones), and in edit mode `#quickTools` puts the drawing tools, undo and «＋ Βήμα» next to the pitch.
 - The in-app browser pane may crop screenshots at the mobile preset: check layout with element sizes (`getBoundingClientRect`) as well.
 - When you add a file the app loads, also add it to `PRECACHE` in `sw.js`. On every release, bump `CACHE` (`'pbengine-vN'`).
@@ -98,7 +104,8 @@ Vanilla JavaScript: no build step, no libraries, no npm.
 ## Known gaps (roadmap ideas, not commitments)
 
 - No accounts or cloud sync: phases stay on one device. Sharing and moving devices is by `.json` only (one phase, or a backup of all).
-- The UI is Greek only. The owner wants Greek/English chosen by the user later. The video overlay already mixes in English ("STEP", "Pass", "Off-ball run", "Carry").
+- Only Greek and English. Another language = a new block in `js/i18n.js` (and in `tools/measure.html`), plus examples with that `lang`.
+- The coach's own captions, titles and zone labels are not translated: a phase stays in the language it was written in.
 - No licensing or payment yet. This is needed before selling.
 - Measured positions from `tools/measure.html` are not imported into a phase automatically.
 - No automated tests. The engine's pure functions (`resolve`, `timeline`, `frameAt`) are the natural place to start.

@@ -1,7 +1,7 @@
 {
   "name": "Playbook Engine",
   "short_name": "Playbook",
-  "description": "Ανάλυση φάσεων βήμα-βήμα, με εξαγωγή σε βίντεο και PNG.",
+  "description": "Tactical phases step by step, exported as video and PNG · Ανάλυση φάσεων βήμα-βήμα, με εξαγωγή σε βίντεο και PNG.",
   "lang": "el",
   "start_url": "./index.html",
   "scope": "./",
@@ -16,6 +16,6 @@
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
-    { "name": "Μέτρηση από βίντεο", "short_name": "Μέτρηση", "url": "./tools/measure.html" }
+    { "name": "Measure from video · Μέτρηση από βίντεο", "short_name": "Measure · Μέτρηση", "url": "./tools/measure.html" }
   ]
 }

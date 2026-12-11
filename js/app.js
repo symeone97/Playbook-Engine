@@ -1,6 +1,10 @@
 /* UI: playback, editor (drag players, draw arrows/zones), save/load, PNG + video export. */
 (function () {
   const { W, H } = PB;
+  const tr = I18N.t;      // every visible text comes from js/i18n.js, in the coach's language
+  // the words drawn into the picture (step badge and arrow legend), so videos and PNGs follow the language too
+  const VIDEO_LABELS = { step: tr('vid.step'), pass: tr('vid.pass'), run: tr('vid.run'), dribble: tr('vid.dribble') };
+  I18N.apply();
   const STORE = 'playbook-engine-v1';
   const canvas = document.getElementById('stage');
   const ctx = canvas.getContext('2d');
@@ -14,12 +18,20 @@
   // Examples register themselves in scenes/*.js; each one autosaves under its own key.
   // Bumping an example's `version` in its file replaces the saved copy with the file.
   // The coach's own phases («Οι φάσεις μου») live only in this browser: an index plus one saved copy each.
-  const EXAMPLES = window.SCENES || [];
+  // An example may have a `lang` and a `family`: only the examples in the coach's language are listed,
+  // and the same example in another language shares its family.
+  const EXAMPLES = (window.SCENES || []).filter(s => !s.lang || s.lang === I18N.lang);
   const CUR_KEY = STORE + ':current', MY_KEY = STORE + ':my-scenes', NEW_KEY = STORE + ':new-defaults', WELCOME_KEY = STORE + ':welcomed';
   let mine = (() => { try { return JSON.parse(localStorage.getItem(MY_KEY)) || []; } catch (e) { return []; } })();
   const writeMine = () => { try { localStorage.setItem(MY_KEY, JSON.stringify(mine)); } catch (e) {} };
   const allScenes = () => [...mine.map(m => ({ key: m.key, name: m.name, user: true })), ...EXAMPLES];
   let sceneKey = localStorage.getItem(CUR_KEY);
+  // the language changed while an example was open: open the same example in the new language
+  const lastExample = (window.SCENES || []).find(s => s.key === sceneKey && s.family);
+  if (lastExample && !EXAMPLES.includes(lastExample)) {
+    const twin = EXAMPLES.find(s => s.family === lastExample.family);
+    if (twin) sceneKey = twin.key;
+  }
   if (!allScenes().some(s => s.key === sceneKey)) sceneKey = allScenes().length ? allScenes()[0].key : null;
   const sceneDef = () => allScenes().find(s => s.key === sceneKey);
   // no phase at all yet (first visit, or the last one was deleted): a welcome screen, nothing to edit
@@ -36,7 +48,7 @@
   function save() {
     const d = sceneDef(); if (!d) return;
     try { localStorage.setItem(storeKey(), JSON.stringify({ base: d.user ? 'user' : d.version, data: pb })); }
-    catch (e) { toast('Γέμισε η μνήμη του browser: κράτα .json και σβήσε παλιές φάσεις'); }
+    catch (e) { toast(tr('t.storageFull')); }
   }
 
   // a light team colour gets dark numbers and outline, a dark one white
@@ -45,10 +57,10 @@
     const ink = lum > 160 ? '#1b1b1b' : '#ffffff';
     return { color, stroke: ink, text: ink };
   }
-  const blankScene = () => buildScene({ title: 'Νέα φάση', homeName: '', awayName: '', homeColor: '#13a052', awayColor: '#c8102e', homeForm: 'none', awayForm: 'none', brand: '' });
+  const blankScene = () => buildScene({ title: tr('def.title'), homeName: '', awayName: '', homeColor: '#13a052', awayColor: '#c8102e', homeForm: 'none', awayForm: 'none', brand: '' });
   const plain = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
   function buildScene(o) {
-    const home = o.homeName.trim() || 'Ομάδα μας', away = o.awayName.trim() || 'Αντίπαλος', title = o.title.trim() || 'Νέα φάση';
+    const home = o.homeName.trim() || tr('def.home'), away = o.awayName.trim() || tr('def.away'), title = o.title.trim() || tr('def.title');
     const players = [], positions = {};
     window.formationPositions(o.homeForm).forEach(({ label, pos }) => { const id = 'h' + label; players.push({ id, team: 'home', label, name: '' }); positions[id] = pos; });
     // the opponent mirrors: attacks left, in its own half
@@ -65,8 +77,7 @@
   function welcomeScene() {
     const s = blankScene();
     s.title = ''; s.subtitle = '';
-    s.card = { show: true, teams: false, duration: 4, kicker: 'PLAYBOOK', title: 'Φτιάξε την πρώτη σου φάση',
-      text: 'Πάτα «＋ Νέα» για ομάδες και σχηματισμούς, ή άνοιξε μια φάση από αρχείο .json (☰ → Αρχείο).' };
+    s.card = { show: true, teams: false, duration: 4, kicker: 'PLAYBOOK', title: tr('wc.title'), text: tr('wc.text') };
     return s;
   }
   function freshPb() {
@@ -101,7 +112,7 @@
     if (!opts || opts.panel !== false) refreshPanel(); else refreshAttention();
   }
   function undo() {
-    if (!history.length) return toast('Τίποτα για αναίρεση');
+    if (!history.length) return toast(tr('t.noUndo'));
     pb = JSON.parse(history.pop());
     st.step = Math.min(st.step, pb.steps.length - 1); st.sel = null;
     afterChange();
@@ -135,8 +146,8 @@
     }
     const f = currentFrame();
     PB.render(ctx, pb, f, st.mode === 'edit'
-      ? { time: now / 1000, sel: st.sel, ghosts: true, draft: st.draft }
-      : { time: now / 1000 });
+      ? { time: now / 1000, sel: st.sel, ghosts: true, draft: st.draft, labels: VIDEO_LABELS }
+      : { time: now / 1000, labels: VIDEO_LABELS });
     updateBar(f);
     requestAnimationFrame(loop);
   }
@@ -145,9 +156,9 @@
     $('btnPlay').textContent = st.playing ? '❚❚' : '▶';
     if (st.mode === 'play') {
       if (document.activeElement !== $('scrub')) $('scrub').value = Math.round((st.t / tl.total) * 1000);
-      $('stepLabel').textContent = `${f.card ? 'Εισαγωγή' : `Βήμα ${f.i + 1}/${pb.steps.length}`} · ${st.t.toFixed(1)}s`;
+      $('stepLabel').textContent = `${f.card ? tr('bar.intro') : tr('bar.step', { i: f.i + 1, n: pb.steps.length })} · ${st.t.toFixed(1)}s`;
     } else {
-      $('stepLabel').textContent = `Βήμα ${st.step + 1}/${pb.steps.length}`;
+      $('stepLabel').textContent = tr('bar.step', { i: st.step + 1, n: pb.steps.length });
     }
   }
 
@@ -248,7 +259,7 @@
       const now = performance.now();
       if (tapId && tapId === lastTap.id && now - lastTap.t < 350) {
         lastTap = { t: 0, id: null };
-        mutate(() => { step.ball = tapId; }); toast('Η μπάλα δόθηκε στον παίκτη');
+        mutate(() => { step.ball = tapId; }); toast(tr('t.ballGiven'));
         return;
       }
       lastTap = { t: now, id: tapId };
@@ -269,7 +280,7 @@
       if (zk >= 0) return mutate(() => step.zones.splice(zk, 1));
     } else if (st.tool === 'zone' || st.tool === 'camera') {
       const cam = st.tool === 'camera';
-      st.draft = { kind: 'zone', camera: cam, start: P.w, zone: { shape: 'rect', x: P.w[0], y: P.w[1], w: 0, h: 0, label: cam ? 'Ζουμ' : '', color: cam ? '#6fd6ff' : '#ffcf3f' } };
+      st.draft = { kind: 'zone', camera: cam, start: P.w, zone: { shape: 'rect', x: P.w[0], y: P.w[1], w: 0, h: 0, label: cam ? tr('def.zoom') : '', color: cam ? '#6fd6ff' : '#ffcf3f' } };
     } else {
       // arrow tools: snap start to a player (where they stood before this step, or where they are now)
       const fromId = (st.step > 0 && hitPlayerAt(P.f.prev.positions, P, touchExtra)) || hitPlayerAt(P.f.positions, P, touchExtra);
@@ -325,10 +336,10 @@
     if (dr.kind === 'zone' && dr.camera) {
       // «⛶ Ζουμ»: the drawn rectangle becomes this step's camera (and the next steps', until one changes it)
       const z = dr.zone;
-      if (Math.abs(z.w) < 8 || Math.abs(z.h) < 5) return toast('Σύρε ένα μεγαλύτερο ορθογώνιο');
+      if (Math.abs(z.w) < 8 || Math.abs(z.h) < 5) return toast(tr('t.biggerRect'));
       mutate(() => { step.camera = { x: Math.min(z.x, z.x + z.w), y: Math.min(z.y, z.y + z.h), w: Math.abs(z.w), h: Math.abs(z.h) }; });
       setTool('move');
-      toast('Ζουμ σε αυτό το βήμα · επαναφορά: Κάμερα → Ολόκληρο γήπεδο');
+      toast(tr('t.zoomSet'));
       return;
     }
     if (dr.kind === 'zone') {
@@ -366,7 +377,7 @@
     if (st.mode !== 'edit') return;
     const P = pointer(e);
     const pid = hitPlayerAt(P.f.positions, P);
-    if (pid) mutate(() => { curStep().ball = pid; }), toast('Η μπάλα δόθηκε στον παίκτη');
+    if (pid) mutate(() => { curStep().ball = pid; }), toast(tr('t.ballGiven'));
   });
 
   window.addEventListener('keydown', e => {
@@ -389,7 +400,7 @@
     if (s.kind === 'arrow') mutate(() => step.arrows.splice(s.idx, 1));
     else if (s.kind === 'zone') mutate(() => step.zones.splice(s.idx, 1));
     else if (s.kind === 'player') {
-      if (!confirm('Διαγραφή παίκτη από όλη τη φάση;')) return;
+      if (!confirm(tr('c.delPlayer'))) return;
       mutate(() => {
         pb.players = pb.players.filter(p => p.id !== s.id);
         for (const stp of pb.steps) {
@@ -416,8 +427,8 @@
     });
   }
   function deleteStep() {
-    if (pb.steps.length < 2) return toast('Χρειάζεται τουλάχιστον ένα βήμα');
-    if (!confirm(`Διαγραφή βήματος ${st.step + 1};`)) return;
+    if (pb.steps.length < 2) return toast(tr('t.oneStep'));
+    if (!confirm(tr('c.delStep', { n: st.step + 1 }))) return;
     mutate(() => {
       const i = st.step, gone = pb.steps[i], next = pb.steps[i + 1];
       if (next) {
@@ -470,9 +481,9 @@
   const sceneSel = $('sceneSel');
   function fillSceneSel() {
     const opt = s => `<option value="${esc(s.key)}">${esc(s.name)}</option>`;
-    sceneSel.innerHTML = (isEmpty() ? '<option value="">— Καμία φάση ακόμα —</option>' : '') +
-      (mine.length ? `<optgroup label="Οι φάσεις μου">${mine.map(opt).join('')}</optgroup>` : '') +
-      (EXAMPLES.length ? `<optgroup label="Παραδείγματα">${EXAMPLES.map(opt).join('')}</optgroup>` : '');
+    sceneSel.innerHTML = (isEmpty() ? `<option value="">${tr('sel.none')}</option>` : '') +
+      (mine.length ? `<optgroup label="${esc(tr('sel.mine'))}">${mine.map(opt).join('')}</optgroup>` : '') +
+      (EXAMPLES.length ? `<optgroup label="${esc(tr('sel.examples'))}">${EXAMPLES.map(opt).join('')}</optgroup>` : '');
     sceneSel.value = sceneKey || '';
   }
   fillSceneSel();
@@ -484,8 +495,8 @@
   function storeMine(data, meta) {
     const key = 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     try { localStorage.setItem(STORE + ':' + key, JSON.stringify({ base: 'user', data })); }
-    catch (e) { alert('Δεν χωράει άλλη φάση στη μνήμη του browser. Κράτα .json από παλιές φάσεις και σβήσ\' τες.'); return null; }
-    const now = Date.now(), m = { key, name: data.title || 'Φάση', savedAt: now };
+    catch (e) { alert(tr('a.noRoom')); return null; }
+    const now = Date.now(), m = { key, name: data.title || tr('def.phase'), savedAt: now };
     if (meta && meta.backedUp) m.backedUpAt = now;   // opened from a file: that file is the copy
     mine.unshift(m); writeMine();
     askPersist();
@@ -526,46 +537,46 @@
   function saveAllJson() {
     save();
     const scenes = mine.map(readMine).filter(Boolean);
-    if (!scenes.length) return toast('Δεν έχεις ακόμα δικές σου φάσεις');
+    if (!scenes.length) return toast(tr('t.noMine'));
     const file = { app: 'playbook-engine', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), scenes };
     const day = new Date().toISOString().slice(0, 10);
     download(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), `playbook-backup-${day}.json`);
     markBackedUp(mine); refreshPanel();
-    toast(`Αντίγραφο ${scenes.length} φάσεων: φύλαξε το αρχείο κάπου ασφαλές`);
+    toast(tr('t.backupAll', { n: scenes.length }));
   }
-  const fmtDate = ms => new Date(ms).toLocaleString('el-GR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const fmtDate = ms => new Date(ms).toLocaleString(I18N.locale, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isInstalled = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   function backupNote() {
     const m = myEntry(); if (!m) return '';
-    if (!needsBackup(m)) return `<div class="hint">✓ Υπάρχει αντίγραφο σε αρχείο (${fmtDate(m.backedUpAt)}).</div>`;
+    if (!needsBackup(m)) return `<div class="hint">${tr('b.ok', { date: fmtDate(m.backedUpAt) })}</div>`;
     const head = m.backedUpAt
-      ? `<b>⚠ Έχεις αλλαγές μετά το τελευταίο αντίγραφο</b> (${fmtDate(m.backedUpAt)}).`
-      : '<b>⚠ Αυτή η φάση δεν έχει αντίγραφο.</b> Υπάρχει μόνο σε αυτόν τον browser: αν καθαριστεί το ιστορικό ή αλλάξεις συσκευή, χάνεται.';
-    return `<div class="hint warn">${head}<div class="row" style="margin:8px 0 0"><button data-act="saveJson">💾 Κράτα αντίγραφο τώρα</button></div></div>`;
+      ? tr('b.changed', { date: fmtDate(m.backedUpAt) })
+      : tr('b.none');
+    return `<div class="hint warn">${head}<div class="row" style="margin:8px 0 0"><button data-act="saveJson">${tr('b.keep')}</button></div></div>`;
   }
   function refreshAttention() {
     $('btnPanel').classList.toggle('attn', needsBackup(myEntry()));
   }
   function renameMine(name) {
     const m = mine.find(q => q.key === sceneKey); if (!m) return;
-    m.name = name.trim() || 'Φάση'; writeMine();
+    m.name = name.trim() || tr('def.phase'); writeMine();
     const o = [...sceneSel.options].find(q => q.value === sceneKey); if (o) o.textContent = m.name;
   }
   function duplicateScene() {
     const copy = clone(pb);
-    copy.title = (pb.title || 'Φάση') + ' (αντίγραφο)';
-    if (addMyScene(copy)) toast('Έγινε αντίγραφο στις «Οι φάσεις μου»');
+    copy.title = (pb.title || tr('def.phase')) + tr('def.copy');
+    if (addMyScene(copy)) toast(tr('t.copied'));
   }
   function deleteScene() {
     const d = sceneDef(); if (!d.user) return;
-    if (!confirm(`Διαγραφή της φάσης «${d.name}»;\nΔεν αναιρείται. Αν τη χρειάζεσαι, κράτα πρώτα αντίγραφο .json.`)) return;
+    if (!confirm(tr('c.delScene', { name: d.name }))) return;
     localStorage.removeItem(storeKey());
     mine = mine.filter(m => m.key !== d.key); writeMine();
     const next = allScenes().length ? allScenes()[0].key : null;
     switchScene(next, { noSave: true });
     fillSceneSel();
-    toast('Η φάση διαγράφηκε');
+    toast(tr('t.deleted'));
   }
 
   // «Νέα φάση»: τίτλος, ομάδες, σχηματισμοί → οι παίκτες στήνονται μόνοι τους
@@ -573,11 +584,11 @@
   function formationOptions(noneLabel) {
     const groups = {};
     for (const [k, f] of Object.entries(window.FORMATIONS)) if (f.lines) (groups[f.group] = groups[f.group] || []).push(k);
-    return Object.entries(groups).map(([g, ks]) => `<optgroup label="${esc(g)}">${ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</optgroup>`).join('') +
+    return Object.entries(groups).map(([g, ks]) => `<optgroup label="${esc(tr('form.' + g))}">${ks.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</optgroup>`).join('') +
       `<option value="none">${esc(noneLabel)}</option>`;
   }
-  field('homeForm').innerHTML = formationOptions('Χωρίς παίκτες (τους βάζω ένα-ένα)');
-  field('awayForm').innerHTML = formationOptions('Χωρίς αντίπαλο');
+  field('homeForm').innerHTML = formationOptions(tr('form.noneHome'));
+  field('awayForm').innerHTML = formationOptions(tr('form.noneAway'));
   function openNew() {
     if (st.recording) return;
     let d = {}; try { d = JSON.parse(localStorage.getItem(NEW_KEY)) || {}; } catch (e) {}
@@ -594,7 +605,7 @@
     const o = Object.fromEntries(new FormData(form));
     const { title, ...remember } = o;
     try { localStorage.setItem(NEW_KEY, JSON.stringify(remember)); } catch (e) {}
-    if (addMyScene(buildScene(o))) { setMode('edit'); toast('Στήσε τους παίκτες και πάτα «+ Νέο βήμα»'); }
+    if (addMyScene(buildScene(o))) { setMode('edit'); toast(tr('t.newStart')); }
   });
   $('btnNew').onclick = openNew;
   // «Άκυρο» is not a submit button, so Enter in the title field means «Δημιουργία»
@@ -602,17 +613,17 @@
 
   function renderStatic(i) {
     const f = PB.computeFrame(pb, res, i, 1, 1, 1);
-    PB.render(ctx, pb, f, { time: 0.4 });
+    PB.render(ctx, pb, f, { time: 0.4, labels: VIDEO_LABELS });
   }
   function pngCurrent() {
     const f = currentFrame();
-    PB.render(ctx, pb, f, { time: 0.4 });
+    PB.render(ctx, pb, f, { time: 0.4, labels: VIDEO_LABELS });
     canvas.toBlob(b => download(b, `${slug()}-step-${String(f.i + 1).padStart(2, '0')}.png`), 'image/png');
   }
   async function pngAll() {
     if (tl.card) {
       const f = PB.frameAt(pb, res, tl, Math.min(2.5, tl.card - 0.7));
-      PB.render(ctx, pb, f, { time: 0.4 });
+      PB.render(ctx, pb, f, { time: 0.4, labels: VIDEO_LABELS });
       download(await new Promise(r => canvas.toBlob(r, 'image/png')), `${slug()}-step-00-intro.png`);
       await new Promise(r => setTimeout(r, 350));
     }
@@ -622,7 +633,7 @@
       download(b, `${slug()}-step-${String(i + 1).padStart(2, '0')}.png`);
       await new Promise(r => setTimeout(r, 350));
     }
-    toast(`Κατέβηκαν ${pb.steps.length} εικόνες`);
+    toast(tr('t.pngs', { n: pb.steps.length }));
   }
   function pickMime() {
     const c = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
@@ -630,7 +641,7 @@
   }
   function recordVideo() {
     const mime = pickMime();
-    if (!mime) return alert('Ο browser δεν υποστηρίζει εγγραφή βίντεο. Δοκίμασε Chrome ή Edge.');
+    if (!mime) return alert(tr('a.noVideo'));
     if (st.mode === 'edit') setMode('play');
     // phones/tablets: 30 fps keeps the recording smooth on weaker hardware
     const stream = canvas.captureStream(matchMedia('(pointer: coarse)').matches ? 30 : 60);
@@ -640,7 +651,7 @@
     rec.onstop = () => {
       const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
       download(new Blob(chunks, { type: mime.split(';')[0] }), `${slug()}.${ext}`);
-      st.recording = null; refreshPanel(); toast('Το βίντεο κατέβηκε');
+      st.recording = null; refreshPanel(); toast(tr('t.videoDone'));
     };
     st.recording = rec; st.t = 0; st.playing = true;
     rec.start(250);
@@ -659,17 +670,17 @@
   function restoreBackup(list) {
     const have = new Set(mine.map(readMine).filter(Boolean).map(d => JSON.stringify(d)));
     const fresh = list.filter(d => isPhase(d) && !have.has(JSON.stringify(d)));
-    if (!fresh.length) return toast('Όλες οι φάσεις του αρχείου υπάρχουν ήδη εδώ');
+    if (!fresh.length) return toast(tr('t.allHere'));
     save();
     let first = null;
     for (const d of fresh.slice().reverse()) {      // reversed, so the list keeps the backup's order
-      if (!d.title) d.title = 'Φάση';
+      if (!d.title) d.title = tr('def.phase');
       const key = storeMine(d, { backedUp: true }); if (!key) break;
       first = key;
     }
     if (first) { switchScene(first, { noSave: true }); fillSceneSel(); }
     const skipped = list.length - fresh.length;
-    toast(`Επανήλθαν ${fresh.length} φάσεις στις «Οι φάσεις μου»` + (skipped ? ` (${skipped} υπήρχαν ήδη)` : ''));
+    toast(tr('t.restored', { n: fresh.length }) + (skipped ? tr('t.restoredSkip', { n: skipped }) : ''));
   }
   $('fileIn').onchange = e => {
     const file = e.target.files[0]; if (!file) return;
@@ -678,171 +689,165 @@
         let data = JSON.parse(txt);
         if (data && data.kind === 'backup' && Array.isArray(data.scenes)) return restoreBackup(data.scenes);
         if (data && data.data && data.data.steps) data = data.data;   // also accept a saved-copy wrapper
-        if (!isPhase(data)) throw new Error('δεν είναι αρχείο φάσης του Playbook');
+        if (!isPhase(data)) throw new Error(tr('e.notPhase'));
         if (!data.title) data.title = file.name.replace(/\.json$/i, '');
         // an opened file becomes a new phase of mine: nothing already here gets overwritten.
         // The file itself is a copy, so the phase starts out backed up.
-        if (addMyScene(data, { backedUp: true })) toast('Προστέθηκε στις «Οι φάσεις μου»: ' + data.title);
-      } catch (err) { alert('Μη έγκυρο αρχείο: ' + err.message); }
+        if (addMyScene(data, { backedUp: true })) toast(tr('t.added', { title: data.title }));
+      } catch (err) { alert(tr('a.badFile', { msg: err.message })); }
     });
     e.target.value = '';
   };
 
   /* ---------------- side panel ---------------- */
-  const ARROW_NAMES = { pass: 'Πάσα', run: 'Κίνηση', dribble: 'Ντρίμπλα' };
+  const ARROW_NAMES = { pass: tr('tool.pass'), run: tr('tool.run'), dribble: tr('tool.dribble') };
   const pname = id => {
     if (typeof id !== 'string') return '•';
     const p = pb.players.find(q => q.id === id);
     return p ? (p.name || p.label || p.id) : id;
   };
 
+  // the language picker: the page reloads in the chosen language (the open phase is saved first)
+  const langPicker = () => `
+      <div class="row" style="margin-bottom:4px" title="${esc(tr('lang.hint'))}"><label style="width:auto;white-space:nowrap">${tr('lang.label')}</label>
+        <select data-lang>${Object.entries(I18N.NAMES).map(([k, n]) => `<option value="${k}" ${k === I18N.lang ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+
   function playPanel() {
-    const install = installPrompt ? '<button data-act="install">⤓ Εγκατάσταση εφαρμογής</button>' : '';
+    const install = installPrompt ? `<button data-act="install">${tr('p.install')}</button>` : '';
     if (isEmpty()) return `
-      <h3>Καλώς ήρθες</h3>
-      <div class="hint">Εδώ φτιάχνεις τακτικές φάσεις βήμα-βήμα και τις βγάζεις σε βίντεο ή εικόνες.<br><br>
-        <b>1.</b> «＋ Νέα φάση»: τίτλος, ομάδες, χρώματα, σχηματισμοί.<br>
-        <b>2.</b> Στήνεις τους παίκτες και ζωγραφίζεις πάσες, κινήσεις, ντρίμπλες, ένα βήμα τη φορά.<br>
-        <b>3.</b> «▶ Αναπαραγωγή» και «🎬 Εγγραφή βίντεο».</div>
+      ${langPicker()}
+      <h3>${tr('p.welcomeH')}</h3>
+      <div class="hint">${tr('p.welcomeEmpty')}</div>
       <div class="stack" style="margin-top:10px">
-        <button data-act="newScene">＋ Νέα φάση</button>
-        <button data-act="loadJson">📂 Άνοιγμα φάσης από αρχείο (.json)</button>
-        <button data-act="measure">📐 Μέτρηση θέσεων από βίντεο</button>
+        <button data-act="newScene">${tr('p.newScene')}</button>
+        <button data-act="loadJson">${tr('p.loadJson')}</button>
+        <button data-act="measure">${tr('p.measure')}</button>
         ${install}
       </div>
-      <div class="hint">Οι φάσεις σου αποθηκεύονται αυτόματα σε αυτή τη συσκευή. Για να στείλεις μια φάση σε άλλον, κατέβασέ τη σε .json.</div>`;
+      <div class="hint">${tr('p.welcomeEmptyNote')}</div>`;
     const rec = st.recording, user = sceneDef().user;
+    const holds = [[1, 'p.hold1'], [0.6, 'p.hold06'], [0.4, 'p.hold04'], [0.25, 'p.hold025']];
     return `
-      <h3>Φάση</h3>
-      <div class="hint"><b>${esc(pb.title)}</b><br>${esc(pb.subtitle)}<br>${pb.steps.length} βήματα · ${tl.total.toFixed(1)}s</div>
+      ${langPicker()}
+      <h3>${tr('p.phase')}</h3>
+      <div class="hint"><b>${esc(pb.title)}</b><br>${esc(pb.subtitle)}<br>${tr('p.stats', { n: pb.steps.length, s: tl.total.toFixed(1) })}</div>
       <div class="row" style="margin-top:8px">
-        <button data-act="newScene">＋ Νέα φάση</button>
-        <button data-act="dupScene" title="Αντίγραφο στις «Οι φάσεις μου»">⧉ Αντίγραφο</button>
-        ${user ? '<button data-act="delScene" class="danger">🗑 Διαγραφή</button>' : ''}
+        <button data-act="newScene">${tr('p.newScene')}</button>
+        <button data-act="dupScene" title="${esc(tr('p.dupTitle'))}">${tr('p.dup')}</button>
+        ${user ? `<button data-act="delScene" class="danger">${tr('p.del')}</button>` : ''}
       </div>
-      ${user ? '' : !mine.length ? `<div class="hint"><b>Καλώς ήρθες!</b> Αυτή είναι μια έτοιμη φάση-παράδειγμα: πάτα <b>▶</b> για να τη δεις.<br><br>
-        Για τη δική σου φάση πάτα <b>«＋ Νέα φάση»</b>: τίτλος, ομάδες, σχηματισμοί, και μετά ζωγραφίζεις πάσες και κινήσεις βήμα-βήμα.<br><br>
-        Για να αλλάξεις το παράδειγμα, πάτα «⧉ Αντίγραφο».</div>`
-        : '<div class="hint">Αυτό είναι παράδειγμα. Για να το κάνεις δικό σου, πάτα «⧉ Αντίγραφο».</div>'}
+      ${user ? '' : !mine.length ? `<div class="hint">${tr('p.welcomeExample')}</div>` : `<div class="hint">${tr('p.example')}</div>`}
       ${backupNote()}
-      <h3>Παύσεις ανάμεσα στις κινήσεις</h3>
-      <div class="row"><select data-gf="holdScale">${[[1, 'Κανονικές (100%)'], [0.6, 'Μικρότερες (60%)'], [0.4, 'Σύντομες (40%)'], [0.25, 'Ελάχιστες (25%)']]
-        .map(([v, n]) => `<option value="${v}" ${(pb.holdScale ?? 1) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="hint">Πόση ώρα μένουν ακίνητοι οι παίκτες μετά από κάθε κίνηση. Ισχύει και για το βίντεο. Οι λεζάντες θέλουν χρόνο για διάβασμα: στο «Ελάχιστες» κράτα τες σύντομες.</div>
-      <h3>Εξαγωγή</h3>
+      <h3>${tr('p.holdsH')}</h3>
+      <div class="row"><select data-gf="holdScale">${holds
+        .map(([v, k]) => `<option value="${v}" ${(pb.holdScale ?? 1) === v ? 'selected' : ''}>${tr(k)}</option>`).join('')}</select></div>
+      <div class="hint">${tr('p.holdsHint')}</div>
+      <h3>${tr('p.exportH')}</h3>
       <div class="stack">
-        <button data-act="video" ${rec ? 'disabled' : ''}>🎬 Εγγραφή βίντεο (1920×1080)</button>
-        ${rec ? '<div class="rec">● Εγγραφή σε εξέλιξη — μην αλλάξεις καρτέλα και μην κλειδώσεις την οθόνη</div>' : ''}
-        <button data-act="png" ${rec ? 'disabled' : ''}>🖼 PNG τρέχοντος καρέ</button>
-        <button data-act="pngAll" ${rec ? 'disabled' : ''}>🗂 PNG όλων των βημάτων</button>
+        <button data-act="video" ${rec ? 'disabled' : ''}>${tr('p.video')}</button>
+        ${rec ? `<div class="rec">${tr('p.recording')}</div>` : ''}
+        <button data-act="png" ${rec ? 'disabled' : ''}>${tr('p.png')}</button>
+        <button data-act="pngAll" ${rec ? 'disabled' : ''}>${tr('p.pngAll')}</button>
       </div>
-      <h3>Αρχείο</h3>
+      <h3>${tr('p.fileH')}</h3>
       <div class="stack">
-        <button data-act="saveJson">💾 Αποθήκευση φάσης (.json)</button>
-        ${mine.length ? `<button data-act="saveAll">🗄 Αντίγραφο όλων των φάσεων μου (${mine.length})</button>` : ''}
-        <button data-act="loadJson">📂 Άνοιγμα φάσης ή αντιγράφου από αρχείο (.json)</button>
-        ${user ? '' : '<button data-act="reset" class="danger">↺ Επαναφορά παραδείγματος στην αρχική</button>'}
+        <button data-act="saveJson">${tr('p.saveJson')}</button>
+        ${mine.length ? `<button data-act="saveAll">${tr('p.saveAll', { n: mine.length })}</button>` : ''}
+        <button data-act="loadJson">${tr('p.loadJson')}</button>
+        ${user ? '' : `<button data-act="reset" class="danger">${tr('p.reset')}</button>`}
       </div>
-      <div class="hint">Οι φάσεις σου αποθηκεύονται αυτόματα μόνο σε αυτή τη συσκευή. Με το .json κρατάς αντίγραφο ή τη στέλνεις σε άλλον προπονητή: εκείνος την ανοίγει με «Άνοιγμα από αρχείο».<br><br>
-        Το «Αντίγραφο όλων» βγάζει όλες τις φάσεις σου σε ένα αρχείο. Σε νέο κινητό ή υπολογιστή, το ανοίγεις με «Άνοιγμα από αρχείο» και επανέρχονται όλες.</div>
-      ${isIOS && !isInstalled ? '<div class="hint warn"><b>iPhone / iPad:</b> πρόσθεσε την εφαρμογή στην αρχική οθόνη (Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας»). Αλλιώς το Safari μπορεί να σβήσει τις φάσεις σου αν δεν ανοίξεις την εφαρμογή για μερικές μέρες.</div>' : ''}
-      <h3>Εργαλεία</h3>
+      <div class="hint">${tr('p.fileHint')}</div>
+      ${isIOS && !isInstalled ? `<div class="hint warn">${tr('p.ios')}</div>` : ''}
+      <h3>${tr('p.toolsH')}</h3>
       <div class="stack">
-        <button data-act="measure">📐 Μέτρηση θέσεων από βίντεο</button>
+        <button data-act="measure">${tr('p.measure')}</button>
         ${install}
       </div>
-      <h3>Συντομεύσεις</h3>
-      <div class="hint">Space: play/pause · ← →: βήματα<br>Σε κινητό/tablet: διπλό άγγιγμα σε παίκτη = του δίνεις τη μπάλα.</div>`;
+      <h3>${tr('p.keysH')}</h3>
+      <div class="hint">${tr('p.keys')}</div>`;
   }
 
+  // camera presets get their name in the coach's language; a preset missing from the dictionary keeps the engine's name
+  const camName = (k, c) => { const s = tr('cam.' + k); return s === 'cam.' + k ? c.name : s; };
   function editPanel() {
     const step = curStep();
     const preset = typeof step.camera === 'string' && PB.CAMERAS[step.camera] && !PB.CAMERAS[step.camera].hidden;
     const camKey = preset ? step.camera : (step.camera ? 'custom' : '');
-    const camOpts = [['', '— όπως το προηγούμενο —'], ...Object.entries(PB.CAMERAS).filter(([, c]) => !c.hidden).map(([k, c]) => [k, c.name])];
-    if (camKey === 'custom') camOpts.push(['custom', 'Προσαρμοσμένη']);
-    const tools = [['move', '✥ Μετακίνηση', 'V'], ['pass', '➝ Πάσα', 'P'], ['run', '⇢ Κίνηση', 'R'], ['dribble', '〰 Ντρίμπλα', 'D'], ['zone', '▭ Ζώνη', 'Z'], ['erase', '⌫ Σβήσιμο', 'E']];
+    const camOpts = [['', tr('cam.same')], ...Object.entries(PB.CAMERAS).filter(([, c]) => !c.hidden).map(([k, c]) => [k, camName(k, c)])];
+    if (camKey === 'custom') camOpts.push(['custom', tr('cam.custom')]);
+    const tools = [['move', '✥', 'V'], ['pass', '➝', 'P'], ['run', '⇢', 'R'], ['dribble', '〰', 'D'], ['zone', '▭', 'Z'], ['erase', '⌫', 'E']];
     const sel = st.sel;
     let selHtml = '';
     if (sel && sel.kind === 'player') {
       const p = pb.players.find(q => q.id === sel.id);
       if (p) selHtml = `
-        <h3>Παίκτης</h3>
-        <div class="row"><label>Σήμα</label><input type="text" maxlength="4" data-pf="label" value="${esc(p.label)}" placeholder="π.χ. RB, 8"></div>
-        <div class="row"><label>Όνομα</label><input type="text" data-pf="name" value="${esc(p.name)}" placeholder="π.χ. Silva"></div>
-        <div class="row"><label>Ομάδα</label><select data-pf="team"><option value="home" ${p.team === 'home' ? 'selected' : ''}>${esc(pb.teams.home.name)}</option><option value="away" ${p.team === 'away' ? 'selected' : ''}>${esc(pb.teams.away.name)}</option></select></div>
-        <div class="row"><label>Highlight</label><input type="checkbox" data-pf="highlight" ${p.highlight ? 'checked' : ''}> <span style="color:var(--mut)">χρυσό δαχτυλίδι</span></div>
-        <div class="row"><button data-act="giveBall">⚽ Δώσε μπάλα</button><button data-act="delSel" class="danger">Διαγραφή</button></div>`;
+        <h3>${tr('e.playerH')}</h3>
+        <div class="row"><label>${tr('e.label')}</label><input type="text" maxlength="4" data-pf="label" value="${esc(p.label)}" placeholder="${esc(tr('e.phLabel'))}"></div>
+        <div class="row"><label>${tr('e.name')}</label><input type="text" data-pf="name" value="${esc(p.name)}" placeholder="${esc(tr('e.phName'))}"></div>
+        <div class="row"><label>${tr('e.team')}</label><select data-pf="team"><option value="home" ${p.team === 'home' ? 'selected' : ''}>${esc(pb.teams.home.name)}</option><option value="away" ${p.team === 'away' ? 'selected' : ''}>${esc(pb.teams.away.name)}</option></select></div>
+        <div class="row"><label>${tr('e.highlight')}</label><input type="checkbox" data-pf="highlight" ${p.highlight ? 'checked' : ''}> <span style="color:var(--mut)">${tr('e.gold')}</span></div>
+        <div class="row"><button data-act="giveBall">${tr('e.giveBall')}</button><button data-act="delSel" class="danger">${tr('e.delete')}</button></div>`;
     }
     const arrows = (step.arrows || []).map((a, k) => `
       <div class="item ${sel && sel.kind === 'arrow' && sel.idx === k ? 'sel' : ''}">
         <select data-af="type" data-idx="${k}" style="width:92px">${Object.entries(ARROW_NAMES).map(([t, n]) => `<option value="${t}" ${a.type === t ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <span class="name" data-act="selArrow" data-idx="${k}">${esc(pname(a.from))} → ${esc(pname(a.to))}</span>
-        <input type="range" min="-12" max="12" step="0.5" value="${a.curve || 0}" data-af="curve" data-idx="${k}" title="Καμπύλη">
+        <input type="range" min="-12" max="12" step="0.5" value="${a.curve || 0}" data-af="curve" data-idx="${k}" title="${esc(tr('e.curve'))}">
         <button data-act="delArrow" data-idx="${k}" class="danger">×</button>
-      </div>`).join('') || '<div class="hint">Κανένα βέλος. Διάλεξε Πάσα / Κίνηση / Ντρίμπλα και σύρε πάνω στο γήπεδο.</div>';
+      </div>`).join('') || `<div class="hint">${tr('e.noArrows')}</div>`;
     const zones = (step.zones || []).map((z, k) => `
       <div class="item ${sel && sel.kind === 'zone' && sel.idx === k ? 'sel' : ''}">
-        <input type="text" data-zf="label" data-idx="${k}" value="${esc(z.label)}" placeholder="Ετικέτα ζώνης">
+        <input type="text" data-zf="label" data-idx="${k}" value="${esc(z.label)}" placeholder="${esc(tr('e.zoneLabel'))}">
         <select data-zf="shape" data-idx="${k}" style="width:74px"><option value="rect" ${z.shape !== 'ellipse' ? 'selected' : ''}>▭</option><option value="ellipse" ${z.shape === 'ellipse' ? 'selected' : ''}>◯</option></select>
         <input type="color" data-zf="color" data-idx="${k}" value="${z.color || '#ffcf3f'}">
         <button data-act="delZone" data-idx="${k}" class="danger">×</button>
       </div>`).join('');
 
     const start = pb.steps.length === 1 ? `
-      <div class="hint" style="margin-bottom:12px"><b>Πώς φτιάχνεις τη φάση</b><br>
-        1. Σύρε τους παίκτες στη θέση που ξεκινά η φάση. Διπλό κλικ (ή διπλό άγγιγμα) σε παίκτη = του δίνεις τη μπάλα.<br>
-        2. Γράψε από κάτω τι συμβαίνει (λεζάντα).<br>
-        3. Πάτα «+ Νέο βήμα μετά» και ζωγράφισε πάσες, κινήσεις, ντρίμπλες. Κάθε βήμα = μία κίνηση.<br>
-        4. «▶ Αναπαραγωγή» για να το δεις, και ☰ → «Εγγραφή βίντεο».</div>` : '';
+      <div class="hint" style="margin-bottom:12px"><b>${tr('e.howH')}</b><br>${tr('e.how')}</div>` : '';
     return `${start}
-      <h3>Βήματα</h3>
+      <h3>${tr('e.stepsH')}</h3>
       <div class="chips">${pb.steps.map((_, i) => `<button data-act="goStep" data-idx="${i}" class="${i === st.step ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
-      <div class="row"><button data-act="addStep">+ Νέο βήμα μετά</button><button data-act="delStep" class="danger">Διαγραφή βήματος</button><button data-act="undo" title="Ctrl+Z">↶</button></div>
+      <div class="row"><button data-act="addStep">${tr('e.addStep')}</button><button data-act="delStep" class="danger">${tr('e.delStep')}</button><button data-act="undo" title="Ctrl+Z">↶</button></div>
 
-      <h3>Βήμα ${st.step + 1}</h3>
-      <textarea data-sf="caption" placeholder="Τι συμβαίνει σε αυτό το βήμα (εμφανίζεται κάτω στο βίντεο)">${esc(step.caption)}</textarea>
-      <div class="row" style="margin-top:8px"><label>Κάμερα</label><select data-sf="camera">${camOpts.map(([k, n]) => `<option value="${k}" ${k === camKey ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button data-act="tool" data-tool="camera" class="${st.tool === 'camera' ? 'on' : ''}" title="Σύρε ορθογώνιο πάνω στο γήπεδο (C)" style="white-space:nowrap">⛶ Ζουμ</button></div>
-      ${st.tool === 'camera' ? '<div class="hint" style="margin-bottom:8px">Σύρε ένα ορθογώνιο γύρω από το κομμάτι του γηπέδου που θες να φαίνεται σε αυτό το βήμα.</div>' : ''}
-      ${st.step > 0 ? `<div class="row"><label>Κίνηση (s)</label><input type="number" min="0.2" max="10" step="0.1" data-sf="duration" value="${step.duration ?? 1.6}"></div>` : ''}
-      <div class="row"><label>Παύση (s)</label><input type="number" min="0" max="20" step="0.1" data-sf="hold" value="${step.hold ?? 2.5}"></div>
-      ${st.step > 0 ? `<div class="row"><label>Ψηλή μπάλα</label><input type="checkbox" data-sf="ballLoft" ${step.ballLoft ? 'checked' : ''}> <span style="color:var(--mut)">σέντρα / μπαλιά στον αέρα</span></div>` : ''}
+      <h3>${tr('e.stepH', { n: st.step + 1 })}</h3>
+      <textarea data-sf="caption" placeholder="${esc(tr('e.phCaption'))}">${esc(step.caption)}</textarea>
+      <div class="row" style="margin-top:8px"><label>${tr('e.camera')}</label><select data-sf="camera">${camOpts.map(([k, n]) => `<option value="${k}" ${k === camKey ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button data-act="tool" data-tool="camera" class="${st.tool === 'camera' ? 'on' : ''}" title="${esc(tr('e.zoomTitle'))}" style="white-space:nowrap">${tr('e.zoom')}</button></div>
+      ${st.tool === 'camera' ? `<div class="hint" style="margin-bottom:8px">${tr('e.zoomHint')}</div>` : ''}
+      ${st.step > 0 ? `<div class="row"><label>${tr('e.move')}</label><input type="number" min="0.2" max="10" step="0.1" data-sf="duration" value="${step.duration ?? 1.6}"></div>` : ''}
+      <div class="row"><label>${tr('e.hold')}</label><input type="number" min="0" max="20" step="0.1" data-sf="hold" value="${step.hold ?? 2.5}"></div>
+      ${st.step > 0 ? `<div class="row"><label>${tr('e.loft')}</label><input type="checkbox" data-sf="ballLoft" ${step.ballLoft ? 'checked' : ''}> <span style="color:var(--mut)">${tr('e.loftHint')}</span></div>` : ''}
 
-      <h3>Εργαλεία</h3>
-      <div class="grid">${tools.map(([t, n, k]) => `<button data-act="tool" data-tool="${t}" class="${st.tool === t ? 'on' : ''}" title="${k}">${n}</button>`).join('')}</div>
-      <div class="hint" style="margin-top:8px">
-        <b>Μετακίνηση:</b> σύρε παίκτες/μπάλα. Διπλό κλικ σε παίκτη = του δίνεις τη μπάλα.<br>
-        <b>Κίνηση/Ντρίμπλα:</b> σύρε από παίκτη προς τα πού πάει — μετακινείται αυτόματα.<br>
-        <b>Πάσα:</b> σύρε από παίκτη σε παίκτη (ή σε κενό χώρο).<br>
-        Τα διάφανα κυκλάκια δείχνουν πού ήταν οι παίκτες στο προηγούμενο βήμα.
-      </div>
+      <h3>${tr('e.toolsH')}</h3>
+      <div class="grid">${tools.map(([t, icon, k]) => `<button data-act="tool" data-tool="${t}" class="${st.tool === t ? 'on' : ''}" title="${k}">${icon} ${tr('tool.' + t)}</button>`).join('')}</div>
+      <div class="hint" style="margin-top:8px">${tr('e.toolsHint')}</div>
 
-      <h3>Βέλη βήματος</h3>${arrows}
-      ${zones ? `<h3>Ζώνες βήματος</h3>${zones}` : ''}
+      <h3>${tr('e.arrowsH')}</h3>${arrows}
+      ${zones ? `<h3>${tr('e.zonesH')}</h3>${zones}` : ''}
       ${selHtml}
 
-      <h3>Παίκτες</h3>
+      <h3>${tr('e.playersH')}</h3>
       <div class="row"><button data-act="addHome">+ ${esc(pb.teams.home.name)}</button><button data-act="addAway">+ ${esc(pb.teams.away.name)}</button></div>
 
-      <h3>Εισαγωγική κάρτα</h3>
-      <div class="row"><label>Εμφάνιση</label><input type="checkbox" data-kf="show" ${pb.card && pb.card.show !== false ? 'checked' : ''}> <span style="color:var(--mut)">στην αρχή του βίντεο</span></div>
-      <div class="row"><label>Επικεφαλίδα</label><input type="text" data-kf="kicker" value="${esc(pb.card?.kicker)}" placeholder="π.χ. ΟΜΑΔΑ Α – ΟΜΑΔΑ Β · 22:41"></div>
-      <div class="row"><label>Τίτλος</label><textarea data-kf="title" style="min-height:58px" placeholder="Αλλαγή γραμμής = νέα γραμμή στην κάρτα">${esc(pb.card?.title)}</textarea></div>
-      <div class="row"><label>Κείμενο</label><textarea data-kf="text" style="min-height:58px">${esc(pb.card?.text)}</textarea></div>
-      <div class="row"><label>Διάρκεια (s)</label><input type="number" min="1" max="15" step="0.5" data-kf="duration" value="${pb.card?.duration ?? 4}"></div>
+      <h3>${tr('e.cardH')}</h3>
+      <div class="row"><label>${tr('e.cardShow')}</label><input type="checkbox" data-kf="show" ${pb.card && pb.card.show !== false ? 'checked' : ''}> <span style="color:var(--mut)">${tr('e.cardShowHint')}</span></div>
+      <div class="row"><label>${tr('e.kicker')}</label><input type="text" data-kf="kicker" value="${esc(pb.card?.kicker)}" placeholder="${esc(tr('e.phKicker'))}"></div>
+      <div class="row"><label>${tr('e.cardTitle')}</label><textarea data-kf="title" style="min-height:58px" placeholder="${esc(tr('e.phCardTitle'))}">${esc(pb.card?.title)}</textarea></div>
+      <div class="row"><label>${tr('e.cardText')}</label><textarea data-kf="text" style="min-height:58px">${esc(pb.card?.text)}</textarea></div>
+      <div class="row"><label>${tr('e.cardDur')}</label><input type="number" min="1" max="15" step="0.5" data-kf="duration" value="${pb.card?.duration ?? 4}"></div>
 
-      <h3>Γενικά</h3>
-      <div class="row"><label>Τίτλος</label><input type="text" data-gf="title" value="${esc(pb.title)}"></div>
-      <div class="row"><label>Υπότιτλος</label><input type="text" data-gf="subtitle" value="${esc(pb.subtitle)}"></div>
-      <div class="row"><label>Υπογραφή</label><input type="text" data-gf="brand" value="${esc(pb.brand)}"></div>
-      <div class="row"><label>Ομάδα 1</label><input type="text" data-tf="home.name" value="${esc(pb.teams.home.name)}"><input type="color" data-tf="home.color" value="${pb.teams.home.color}"></div>
-      <div class="row"><label>Ομάδα 2</label><input type="text" data-tf="away.name" value="${esc(pb.teams.away.name)}"><input type="color" data-tf="away.color" value="${pb.teams.away.color}"></div>`;
+      <h3>${tr('e.generalH')}</h3>
+      <div class="row"><label>${tr('e.title')}</label><input type="text" data-gf="title" value="${esc(pb.title)}"></div>
+      <div class="row"><label>${tr('e.subtitle')}</label><input type="text" data-gf="subtitle" value="${esc(pb.subtitle)}"></div>
+      <div class="row"><label>${tr('e.brand')}</label><input type="text" data-gf="brand" value="${esc(pb.brand)}"></div>
+      <div class="row"><label>${tr('e.team1')}</label><input type="text" data-tf="home.name" value="${esc(pb.teams.home.name)}"><input type="color" data-tf="home.color" value="${pb.teams.home.color}"></div>
+      <div class="row"><label>${tr('e.team2')}</label><input type="text" data-tf="away.name" value="${esc(pb.teams.away.name)}"><input type="color" data-tf="away.color" value="${pb.teams.away.color}"></div>`;
   }
 
   function refreshPanel() {
     const P = $('panel');
     const scroll = P.scrollTop;
-    const head = `<div id="sheetHead"><b>${st.mode === 'edit' ? 'Επεξεργασία' : 'Εξαγωγή & αρχεία'}</b><button data-act="closeSheet">✕</button></div>`;
+    const head = `<div id="sheetHead"><b>${tr(st.mode === 'edit' ? 'sheet.edit' : 'sheet.play')}</b><button data-act="closeSheet">✕</button></div>`;
     P.innerHTML = head + (st.mode === 'edit' ? editPanel() : playPanel());
     P.scrollTop = scroll;
     document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === st.mode));
@@ -851,25 +856,19 @@
   }
 
   // phones/tablets: the drawing tools sit next to the pitch, so drawing a pass needs no trip to the panel
-  const QUICK_TOOLS = [
-    ['move', '✥', 'Μετακίνηση', 'Σύρε παίκτες ή μπάλα · διπλό άγγιγμα σε παίκτη = του δίνεις τη μπάλα'],
-    ['pass', '➝', 'Πάσα', 'Πάσα: σύρε από παίκτη σε παίκτη (ή σε κενό χώρο)'],
-    ['run', '⇢', 'Κίνηση', 'Κίνηση χωρίς μπάλα: σύρε από τον παίκτη προς τα πού πάει'],
-    ['dribble', '〰', 'Ντρίμπλα', 'Ντρίμπλα: σύρε από τον παίκτη με τη μπάλα προς τα πού πάει'],
-    ['zone', '▭', 'Ζώνη', 'Ζώνη: σύρε ένα ορθογώνιο πάνω στο γήπεδο'],
-    ['erase', '⌫', 'Σβήσιμο', 'Σβήσιμο: άγγιξε ένα βέλος ή μια ζώνη']
-  ];
+  const QUICK_TOOLS = [['move', '✥'], ['pass', '➝'], ['run', '⇢'], ['dribble', '〰'], ['zone', '▭'], ['erase', '⌫']]
+    .map(([t, icon]) => [t, icon, tr('tool.' + t), tr('tip.' + t)]);
   function refreshQuick() {
     $('quickTools').innerHTML = st.mode !== 'edit' ? '' :
-      QUICK_TOOLS.map(([t, icon, name]) => `<button data-qt="${t}" class="${st.tool === t ? 'on' : ''}" title="${name}" aria-label="${name}">${icon}</button>`).join('') +
-      '<span class="sep"></span><button data-qa="undo" title="Αναίρεση" aria-label="Αναίρεση">↶</button>' +
-      '<button data-qa="addStep" class="txt" title="Νέο βήμα μετά από αυτό">＋ Βήμα</button>';
+      QUICK_TOOLS.map(([t, icon, name]) => `<button data-qt="${t}" class="${st.tool === t ? 'on' : ''}" title="${esc(name)}" aria-label="${esc(name)}">${icon}</button>`).join('') +
+      `<span class="sep"></span><button data-qa="undo" title="${esc(tr('q.undo'))}" aria-label="${esc(tr('q.undo'))}">↶</button>` +
+      `<button data-qa="addStep" class="txt" title="${esc(tr('q.stepTitle'))}">${tr('q.step')}</button>`;
   }
   $('quickTools').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || st.mode !== 'edit') return;
     if (b.dataset.qt) { setTool(b.dataset.qt); toast(QUICK_TOOLS.find(q => q[0] === b.dataset.qt)[3]); }
     else if (b.dataset.qa === 'undo') undo();
-    else if (b.dataset.qa === 'addStep') { addStep(); toast(`Βήμα ${st.step + 1}: ζωγράφισε τι αλλάζει`); }
+    else if (b.dataset.qa === 'addStep') { addStep(); toast(tr('t.stepDraw', { n: st.step + 1 })); }
   });
 
   const panel = $('panel');
@@ -890,7 +889,7 @@
       case 'dupScene': duplicateScene(); break;
       case 'delScene': deleteScene(); break;
       case 'reset':
-        if (confirm('Να χαθούν οι αλλαγές σου σε αυτή τη φάση και να επανέλθει η αρχική; (Κράτα πρώτα .json αν τις χρειάζεσαι)'))
+        if (confirm(tr('c.reset')))
           mutate(() => { pb = clone(sceneDef().data); st.t = 0; st.step = 0; });
         break;
       case 'goStep': gotoStep(idx); break;
@@ -902,7 +901,7 @@
         if (matchMedia('(max-width: 1100px)').matches) {   // small screens: straight back to the pitch to draw
           setSheet(false);
           const q = QUICK_TOOLS.find(x => x[0] === b.dataset.tool);
-          toast(q ? q[3] : 'Ζουμ: σύρε ένα ορθογώνιο γύρω από ό,τι θες να φαίνεται');
+          toast(q ? q[3] : tr('t.zoomHow'));
         }
         break;
       case 'selArrow': st.sel = { kind: 'arrow', idx }; refreshPanel(); break;
@@ -920,6 +919,7 @@
   panel.addEventListener('focusin', e => { if (e.target.matches('input,textarea,select')) editSnap = snapshot(); });
   function liveEdit(e, final) {
     const t = e.target, d = t.dataset, step = curStep();
+    if (d.lang !== undefined) { if (final && t.value !== I18N.lang) { save(); I18N.set(t.value); } return; }
     const val = t.type === 'checkbox' ? t.checked : t.value;
     let structural = false;
     if (d.sf) {
@@ -968,7 +968,7 @@
   else if (!mine.length && !localStorage.getItem(WELCOME_KEY)) {
     // first visit: the example is on screen; say what it is and where to start
     try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) {}
-    setTimeout(() => !mine.length && toast('Καλώς ήρθες! Πάτα ▶ για να δεις ένα παράδειγμα, ή «＋ Νέα» για τη δική σου φάση.'), 600);
+    setTimeout(() => !mine.length && toast(tr('t.welcome')), 600);
   }
 
   window.__pb = { get data() { return pb; }, st };

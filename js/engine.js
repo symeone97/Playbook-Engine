@@ -350,7 +350,10 @@ window.PB = (function () {
     ctx.restore();
   }
 
-  function drawHeader(ctx, pb, f) {
+  // the overlay's own words; the app passes them in the coach's language (render option `labels`)
+  const LABELS = { step: 'STEP', pass: 'Pass', run: 'Off-ball run', dribble: 'Carry' };
+  function drawHeader(ctx, pb, f, labels) {
+    const L = Object.assign({}, LABELS, labels);
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, COLORS.bg2); g.addColorStop(1, COLORS.bg1);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -363,12 +366,12 @@ window.PB = (function () {
 
     ctx.textAlign = 'right';
     ctx.font = `800 24px ${FONT}`;
-    const badge = `STEP ${f.i + 1} / ${pb.steps.length}`;
+    const badge = `${L.step} ${f.i + 1} / ${pb.steps.length}`;
     const bw = ctx.measureText(badge).width + 28;
     ctx.fillStyle = COLORS.accent; rr(ctx, W - 36 - bw, 30, bw, 38, 19); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(badge, W - 50, 57);
 
-    const items = [['pass', 'Pass'], ['run', 'Off-ball run'], ['dribble', 'Carry']];
+    const items = [['pass', L.pass], ['run', L.run], ['dribble', L.dribble]];
     ctx.font = `600 20px ${FONT}`;
     let x = W - 36;
     for (let k = items.length - 1; k >= 0; k--) {
@@ -468,7 +471,7 @@ window.PB = (function () {
   function render(ctx, pb, f, o) {
     o = o || {};
     const teams = pb.teams;
-    drawHeader(ctx, pb, f);
+    drawHeader(ctx, pb, f, o.labels);
     const v = view(f.camera);
     ctx.save();
     rr(ctx, VIEW.x, VIEW.y, VIEW.w, VIEW.h, 18); ctx.clip();

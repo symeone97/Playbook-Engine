@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Playbook</title>
 <meta name="theme-color" content="#0b1310">
-<meta name="description" content="Playbook: φτιάξε τακτικές φάσεις βήμα-βήμα και βγάλ' τες σε βίντεο ή εικόνες.">
+<meta name="description" data-i18n-content="meta.desc" content="Playbook: φτιάξε τακτικές φάσεις βήμα-βήμα και βγάλ' τες σε βίντεο ή εικόνες.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -163,25 +163,25 @@
 <body class="play">
 <div id="app">
   <main>
-    <div id="stageWrap"><canvas id="stage"></canvas><div id="quickTools"></div><div id="rotateHint">↻ Γύρισε το κινητό οριζόντια για μεγαλύτερο γήπεδο</div></div>
+    <div id="stageWrap"><canvas id="stage"></canvas><div id="quickTools"></div><div id="rotateHint" data-i18n="rotate">↻ Γύρισε το κινητό οριζόντια για μεγαλύτερο γήπεδο</div></div>
     <div id="bar">
-      <select id="sceneSel" title="Φάση" style="width:auto;max-width:260px"></select>
-      <button id="btnNew" title="Νέα φάση">＋ Νέα</button>
-      <button id="btnPanel" title="Πάνελ (εξαγωγή, επεξεργασία)">☰</button>
+      <select id="sceneSel" data-i18n-title="bar.scene" title="Φάση" style="width:auto;max-width:260px"></select>
+      <button id="btnNew" data-i18n="bar.new" data-i18n-title="bar.newTitle" title="Νέα φάση">＋ Νέα</button>
+      <button id="btnPanel" data-i18n-title="bar.panel" title="Πάνελ (εξαγωγή, επεξεργασία)">☰</button>
       <div class="seg">
-        <button data-mode="play">▶ Αναπαραγωγή</button>
-        <button data-mode="edit">✎ Επεξεργασία</button>
+        <button data-mode="play" data-i18n="mode.play">▶ Αναπαραγωγή</button>
+        <button data-mode="edit" data-i18n="mode.edit">✎ Επεξεργασία</button>
       </div>
-      <button id="btnRestart" title="Από την αρχή">⏮</button>
-      <button id="btnPrev" title="Προηγούμενο βήμα (←)">◀</button>
-      <button id="btnPlay" title="Play / Pause (Space)">▶</button>
-      <button id="btnNext" title="Επόμενο βήμα (→)">▶▶</button>
+      <button id="btnRestart" data-i18n-title="bar.restart" title="Από την αρχή">⏮</button>
+      <button id="btnPrev" data-i18n-title="bar.prev" title="Προηγούμενο βήμα (←)">◀</button>
+      <button id="btnPlay" data-i18n-title="bar.play" title="Play / Pause (Space)">▶</button>
+      <button id="btnNext" data-i18n-title="bar.next" title="Επόμενο βήμα (→)">▶▶</button>
       <input type="range" id="scrub" min="0" max="1000" value="0">
       <span id="stepLabel"></span>
-      <select id="speed" title="Ταχύτητα" style="width:auto">
+      <select id="speed" data-i18n-title="bar.speed" title="Ταχύτητα" style="width:auto">
         <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option>
       </select>
-      <label style="color:var(--mut)"><input type="checkbox" id="loop"> Loop</label>
+      <label style="color:var(--mut)"><input type="checkbox" id="loop"> <span data-i18n="bar.loop">Loop</span></label>
     </div>
   </main>
   <aside id="panel"></aside>
@@ -190,27 +190,29 @@
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <dialog id="newDlg">
   <form method="dialog" id="newForm">
-    <h2>Νέα φάση</h2>
-    <div class="sub">Οι παίκτες μπαίνουν στον σχηματισμό που διαλέγεις. Μετά τους σέρνεις όπου θες και προσθέτεις βήματα.</div>
-    <div class="row"><label>Τίτλος</label><input type="text" name="title" required maxlength="80" placeholder="π.χ. Ανάπτυξη από τον τερματοφύλακα"></div>
+    <h2 data-i18n="dlg.title">Νέα φάση</h2>
+    <div class="sub" data-i18n="dlg.sub">Οι παίκτες μπαίνουν στον σχηματισμό που διαλέγεις. Μετά τους σέρνεις όπου θες και προσθέτεις βήματα.</div>
+    <div class="row"><label data-i18n="dlg.lblTitle">Τίτλος</label><input type="text" name="title" required maxlength="80" data-i18n-ph="dlg.phTitle" placeholder="π.χ. Ανάπτυξη από τον τερματοφύλακα"></div>
     <fieldset>
-      <legend>Η ομάδα μας (επιτίθεται προς τα δεξιά)</legend>
-      <div class="row"><label>Όνομα</label><input type="text" name="homeName" maxlength="30" placeholder="π.χ. Ακαδημία U14"><input type="color" name="homeColor" value="#13a052"></div>
-      <div class="row"><label>Σχηματισμός</label><select name="homeForm"></select></div>
+      <legend data-i18n="dlg.home">Η ομάδα μας (επιτίθεται προς τα δεξιά)</legend>
+      <div class="row"><label data-i18n="dlg.name">Όνομα</label><input type="text" name="homeName" maxlength="30" data-i18n-ph="dlg.phHome" placeholder="π.χ. Ακαδημία U14"><input type="color" name="homeColor" value="#13a052"></div>
+      <div class="row"><label data-i18n="dlg.formation">Σχηματισμός</label><select name="homeForm"></select></div>
     </fieldset>
     <fieldset>
-      <legend>Αντίπαλος</legend>
-      <div class="row"><label>Όνομα</label><input type="text" name="awayName" maxlength="30" placeholder="π.χ. Αντίπαλος"><input type="color" name="awayColor" value="#c8102e"></div>
-      <div class="row"><label>Σχηματισμός</label><select name="awayForm"></select></div>
+      <legend data-i18n="dlg.away">Αντίπαλος</legend>
+      <div class="row"><label data-i18n="dlg.name">Όνομα</label><input type="text" name="awayName" maxlength="30" data-i18n-ph="dlg.phAway" placeholder="π.χ. Αντίπαλος"><input type="color" name="awayColor" value="#c8102e"></div>
+      <div class="row"><label data-i18n="dlg.formation">Σχηματισμός</label><select name="awayForm"></select></div>
     </fieldset>
-    <div class="row"><label>Υπογραφή</label><input type="text" name="brand" maxlength="40" placeholder="π.χ. όνομα ομάδας ή ακαδημίας"></div>
-    <div class="actions"><button type="button" id="newCancel">Άκυρο</button><button value="ok" class="go">Δημιουργία</button></div>
+    <div class="row"><label data-i18n="dlg.brand">Υπογραφή</label><input type="text" name="brand" maxlength="40" data-i18n-ph="dlg.phBrand" placeholder="π.χ. όνομα ομάδας ή ακαδημίας"></div>
+    <div class="actions"><button type="button" id="newCancel" data-i18n="dlg.cancel">Άκυρο</button><button value="ok" class="go" data-i18n="dlg.create">Δημιουργία</button></div>
   </form>
 </dialog>
+<script src="js/i18n.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/formations.js"></script>
 <!-- Φάσεις γραμμένες σε κώδικα (προαιρετικό): <script src="scenes/....js"></script> εδώ, πριν από το js/app.js -->
 <script src="scenes/example-allagi-plevras.js"></script>
+<script src="scenes/example-switch-of-play.js"></script>
 <script src="js/app.js"></script>
 <script src="js/pwa.js"></script>
 </body>
